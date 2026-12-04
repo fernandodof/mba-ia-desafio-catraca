@@ -5,7 +5,7 @@
     { "id": "F03", "status": "concluida", "relatorio": "docs/features/F03-compra/avaliacoes/2026-12-04-01.md" },
     { "id": "F04", "status": "pendente", "relatorio": null },
     { "id": "F05", "status": "pendente", "relatorio": null },
-    { "id": "F06", "status": "pendente", "relatorio": null },
+    { "id": "F06", "status": "concluida", "relatorio": "docs/features/F06-cancelamento/avaliacoes/2026-12-04-01.md" },
     { "id": "F07", "status": "pendente", "relatorio": null }
   ]
 }

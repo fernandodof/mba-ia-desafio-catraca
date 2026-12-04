@@ -233,7 +233,10 @@ Cada issue de feature (03 a 09) inclui o ciclo inteiro da seção 6. A 02 termin
 
 - Stack da seção 3 aprovada.
 - Repositório público `fernandodof/mba-ia-desafio-catraca`, clonado em `~/workspace/mba-ia-desafio-catraca`.
-- Issues no GitHub, feitas uma por vez (exceto a wave paralela), cada uma com o seu PR esperando o merge pedido pelo usuário.
+- Issues no GitHub, feitas uma por vez (exceto a wave paralela), cada uma com o seu PR.
+- Autonomia (2026-12-04): o agente faz o merge quando todos os checks passam e segue para a próxima issue. Vale sobre as menções a "o usuário pede o merge" neste plano e nas issues.
+- Skills marcadas "Você" na seção 5 ficam substituídas: configuração do tracker escrita à mão; `grilling` + `domain-modeling` no lugar de `grill-with-docs`; spec e plano escritos direto; `tdd` + `ponytail` no lugar de `implement`; `retro` e `handoff` ficam de fora.
+- O PRD é aprovado pelo agente depois da conferência de um subagente separado contra `docs/aceite.md`.
 
 ## 12. Andamento
 
@@ -243,11 +246,13 @@ Feito (2026-12-04):
 - Repositório público criado: https://github.com/fernandodof/mba-ia-desafio-catraca
 - Issues 01 a 10 criadas, com o número do GitHub igual ao do plano (01 = #1): https://github.com/fernandodof/mba-ia-desafio-catraca/issues
 
+- Issue #1: tracker e documentos de domínio configurados em `docs/agents/`, sem rótulos de triagem (a `triage` não é usada).
+
 Ainda não há PRD, código, comandos nem gates.
 
 ### Para o agente que continuar
 
-1. Issue #1: pedir ao usuário que rode `/mattpocock-skills:setup-matt-pocock-skills` (GitHub Issues; escrever o bloco no `AGENTS.md`, não no `CLAUDE.md`). Depois, commitar o resultado e fechar a issue.
-2. Issue #2: o PRD. A divisão da seção 4 é o ponto de partida e o usuário aprova o resultado.
+1. Siga a seção 11 sobre autonomia.
+2. Issue #2: o PRD. A divisão da seção 4 é o ponto de partida.
 3. `ponytail` e `ponytail-review` estão em `~/.claude/skills/`, nesta máquina.
 4. O texto do curso não está no repositório. `docs/aceite.md` e a seção 2 são um resumo; em dúvida sobre uma regra, pedir ao usuário o enunciado original em vez de supor.

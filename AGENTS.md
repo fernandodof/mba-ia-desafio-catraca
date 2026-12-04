@@ -12,6 +12,16 @@ Ainda não há código, comando de subida nem gates. A issue 03 os cria; atualiz
 ## Processo
 - Um subagente por etapa: implementar (`ponytail`), revisar (`ponytail-review`), corrigir, avaliar, abrir PR (`pr`).
 - Quem implementou não avalia. Relatório de avaliação commitado nunca é editado: crie outro.
-- PR fica aberto até o usuário pedir o merge. Merge commit, sem squash, rebase ou amend.
-- Skills do `mattpocock-skills` marcadas "Você" no `PLANO.md` só o usuário chama: pare e peça.
+- Merge autorizado sem pedir quando todos os checks passam (gates, CI quando existir, relatório mais recente aprovando tudo). Merge commit, sem squash, rebase ou amend. Depois, siga para a próxima issue.
+- Skills do `mattpocock-skills` marcadas "Você" no `PLANO.md` não são chamadas nem imitadas passo a passo: faça o trabalho direto (`PLANO.md`, seção 11).
 - Não publique o texto do curso (`ENUNCIADO.md` fica fora do Git).
+
+## Agent skills
+
+### Issue tracker
+
+Issues no GitHub, via `gh`. Ver `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Contexto único: `GLOSSARY.md` e `docs/adr/`. Ver `docs/agents/domain.md`.

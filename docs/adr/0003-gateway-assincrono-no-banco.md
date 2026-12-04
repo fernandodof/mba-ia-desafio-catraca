@@ -6,7 +6,7 @@ A compra responde sem esperar o gateway (R06), a resposta chega entre 2 e 40 s e
 
 ## Decisão
 
-Na compra, o ingresso grava o horário da resposta e o resultado já decidido pelo final do cartão (o número não é guardado). Um laço no próprio serviço resolve as pendências vencidas. Toda mudança de status exige o status anterior (`... WHERE status = 'pending'`). O cancelamento muda os ingressos na mesma transação que cancela o evento.
+Na compra, o ingresso grava o horário da resposta e o resultado já decidido pelo final do cartão (o número não é guardado). Um laço no próprio serviço resolve as pendências vencidas. Toda mudança de status exige o status anterior (`... WHERE status = 'pending'`). O cancelamento muda os ingressos na mesma transação que cancela o evento, num único `UPDATE ... SET status = CASE ... WHERE status IN ('pending','confirmed')`: a aprovação do gateway não pega a trava do evento, e com dois comandos ela poderia entrar no meio e deixar um confirmado em evento cancelado.
 
 ## Consequências
 

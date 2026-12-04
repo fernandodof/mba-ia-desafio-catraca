@@ -10,11 +10,11 @@ Papéis: visitante, participante, organizador (vem da seed) e parceiro (API com 
 |---|---|---|---|---|---|
 | F01 | Base, contas, acesso e harness | R13 | 1 | banco com migrações, sessão, papéis, guarda de área por papel, seed, chave de parceiro configurada, comandos de subir, derrubar e gates | nada |
 | F02 | Eventos, vitrine e página de gestão | R01, R02, R03, R04, R13 | 2 | modelo de evento (com marcas de publicação e cancelamento), regra "está à venda", guarda de dono, vitrine, página de gestão com um espaço para cada uma: painel, check-in, cancelamento | F01: banco, sessão, papéis, guarda de área, seed |
-| F03 | Compra, vagas, gateway e "Meus ingressos" | R03, R05, R06, R07, R08, R09 | 3 | modelo de ingresso (status, código, preço pago, canal, check-in), serviço de compra com trava, cálculo de vagas, gateway, "Meus ingressos" | F01: sessão de participante, banco. F02: evento, regra "está à venda", vitrine |
+| F03 | Compra, vagas, gateway e "Meus ingressos" | R03, R05, R06, R07, R08, R09 | 3 | modelo de ingresso (status, código, preço pago, canal, check-in), serviço de compra com trava, cálculo de vagas (zero em evento com marca de cancelamento), gateway, "Meus ingressos" | F01: sessão de participante, banco. F02: evento, regra "está à venda", vitrine |
 | F04 | API de parceiros | R02, R05, R06, R07 | 4 | as três rotas do contrato fixo | F01: chave de parceiro, banco. F02: regra "está à venda". F03: serviço de compra, vagas, ingresso |
-| F05 | Check-in | R10, R13 | 4 | marca de check-in no ingresso, mensagens de R10 | F02: guarda de dono, espaço de check-in, marca de cancelamento. F03: ingresso, código, status |
-| F06 | Cancelamento e estorno | R05, R11, R13 | 4 | evento cancelado; ingressos `cancelled` e `refunded` | F02: guarda de dono, espaço de cancelamento, marca de cancelamento. F03: ingresso, status, trava, gateway |
-| F07 | Painel | R12, R03, R05, R13 | 5 | os seis números do evento | F02: guarda de dono, espaço de painel. F03: ingresso, preço pago, vagas. F04: compras pela API. F05: marca de check-in. F06: estornados e vagas zeradas |
+| F05 | Check-in | R10, R13 | 4 | registro do check-in, mensagens de R10 | F02: guarda de dono, espaço de check-in, marca de cancelamento. F03: ingresso, código, status |
+| F06 | Cancelamento e estorno | R05, R11, R13 | 4 | evento cancelado; ingressos `cancelled` e `refunded` | F02: guarda de dono, espaço de cancelamento, marca de cancelamento. F03: ingresso, status, trava, gateway, cálculo de vagas |
+| F07 | Painel | R12, R03, R05, R13 | 5 | os seis números do evento | F02: guarda de dono, espaço de painel. F03: ingresso, preço pago, vagas. F04: compras pela API. F05: registro do check-in. F06: estornados e evento cancelado |
 
 ## Dependências e waves
 
@@ -54,9 +54,9 @@ F02 e F03 fixam antes da wave 4 o modelo de dados (incluindo a marca de cancelam
 
 ### F02: eventos, vitrine e página de gestão
 
-- F02-C1 (R01): o organizador cria evento com nome, início, local, lotação inteira ≥ 1 e preço > 0; valores fora disso são rejeitados.
+- F02-C1 (R01): o organizador cria e edita evento com nome, início, local, lotação inteira ≥ 1 e preço > 0; valores fora disso são rejeitados ao criar e ao editar.
 - F02-C2 (R01): início no passado é rejeitado ao criar e ao editar.
-- F02-C3 (R02): o evento nasce rascunho e fica fora da vitrine; publicado, aparece.
+- F02-C3 (R02): o evento nasce rascunho e fica fora da vitrine; publicado, aparece. A vitrine abre sem login.
 - F02-C4 (R04): cada evento tem página de gestão com URL própria, onde se edita e publica.
 - F02-C5 (R13): o organizador só lista os próprios eventos; a URL de gestão de outro, aberta por organizador, participante ou visitante, não exibe nenhum dado do evento nem aceita ações.
 - F02-C6 (R02): a regra "está à venda" exclui rascunho e cancelado.
@@ -64,7 +64,7 @@ F02 e F03 fixam antes da wave 4 o modelo de dados (incluindo a marca de cancelam
 
 ### F03: compra, vagas, gateway e "Meus ingressos"
 
-- F03-C1 (R06): o participante compra um ingresso por vez pela vitrine; nasce `pending`, ocupa vaga e a resposta não espera o gateway.
+- F03-C1 (R06): o participante compra um ingresso por vez pela vitrine; nasce `pending`, ocupa vaga e a resposta não espera o gateway. Visitante e organizador não compram, nem por requisição direta.
 - F03-C2 (R06): cartão sem 16 dígitos é rejeitado e não cria ingresso.
 - F03-C3 (R08): o gateway segue a tabela de finais e atrasos no modo padrão; com 0001 o ingresso está confirmado em até 5 s.
 - F03-C4 (R05, R08): pendentes e confirmados ocupam vaga; a recusa libera.
@@ -79,7 +79,7 @@ F02 e F03 fixam antes da wave 4 o modelo de dados (incluindo a marca de cancelam
 - F04-C1: sem `X-Api-Key` ou com chave errada, as três rotas respondem 401 `unauthorized`.
 - F04-C2 (R02, R05): `GET /api/partner/events` lista só eventos à venda, com os campos, tipos e formato de data do contrato e `availableSeats` de R05.
 - F04-C3 (R06): a compra responde 202 com `ticketId`, `code` e `status: "pending"`, sem esperar o gateway, e não se liga a conta de participante.
-- F04-C4: depois da chave, a ordem dos erros é 422 `invalid_request`, 404 `event_not_available`, 409 `sold_out`.
+- F04-C4: depois da chave, a ordem dos erros é 422 `invalid_request` (campo faltando, e-mail mal formado, cartão sem 16 dígitos), 404 `event_not_available` (inexistente, rascunho ou cancelado), 409 `sold_out`; nenhum erro cria ingresso.
 - F04-C5 (R07): 30 compras simultâneas para 5 vagas dão exatamente 5×202 e 25×409, em ao menos duas rodadas com eventos novos.
 - F04-C6: `GET /api/partner/tickets/{ticketId}` devolve ingresso de qualquer canal com os campos do contrato; inexistente dá 404 `ticket_not_found`.
 
@@ -97,7 +97,7 @@ F02 e F03 fixam antes da wave 4 o modelo de dados (incluindo a marca de cancelam
 - F06-C3 (R11): em até 10 s, confirmados viram `refunded` e pendentes `cancelled`; recusados não mudam.
 - F06-C4 (R11): resposta do gateway depois do cancelamento não muda status.
 - F06-C5 (R05): evento cancelado tem zero vagas disponíveis.
-- F06-C6 (R07, R11): compra simultânea ao cancelamento nunca deixa ingresso `pending` ou `confirmed` em evento cancelado.
+- F06-C6 (R07, R11): compra ou resposta do gateway simultânea ao cancelamento nunca deixa ingresso `pending` ou `confirmed` em evento cancelado.
 - F06-C7 (R13): só o dono cancela.
 
 ### F07: painel
@@ -125,7 +125,7 @@ Um por seta do grafo, mais os de integração entre features da wave 4. A coluna
 | X10 | F03 → F05 | O código gerado na compra libera a entrada depois da confirmação; pendente e recusado dão "Ingresso não confirmado"; código de outro evento é inválido (R09, R10) | F05 |
 | X11 | F03 → F06 | Cancelar com um confirmado e um pendente resulta em `refunded` e `cancelled`; passado o horário do gateway, nada muda (R08, R11) | F06 |
 | X12 | F03 → F07 | Compra, confirmação e recusa na vitrine movem confirmados, pendentes, vagas e receita (R12) | F07 |
-| X13 | F04 → F07 | Compra pela API entra nos mesmos números do painel (R12) | F07 |
+| X13 | F04 → F07 | Compra pela API entra nos mesmos números do painel; depois da rajada de 30 compras para 5 vagas, em até 10 s o painel mostra 5 confirmados e 0 vagas (R07, R12) | F07 |
 | X14 | F05 → F07 | Check-in aumenta Check-ins sem mudar Confirmados nem Receita (R12) | F07 |
 | X15 | F06 → F07 | Depois do cancelamento: confirmados, pendentes, check-ins, vagas e receita zerados; estornados contados (R11, R12) | F07 |
 | X16 | integração F06 + F04 | Evento cancelado sai da listagem da API, a compra dá 404 `event_not_available`, e a consulta mostra `refunded` ou `cancelled` | F07 |

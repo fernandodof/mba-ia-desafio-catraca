@@ -86,34 +86,7 @@ Deploy, gateway real, e-mail, app mobile, qualidade visual, cadastro de organiza
 
 ## 4. Features, dependências e waves
 
-| Wave | ID | Feature | Regras | Provê | Consome |
-|---|---|---|---|---|---|
-| 1 | F01 | Base, contas, acesso e harness | R13 | sessão, papéis, banco, seed, comandos, gates | - |
-| 2 | F02 | Eventos, vitrine e página de gestão | R01-R04, R13 | modelo de evento, regra de visibilidade, página de gestão com espaços para painel, check-in e cancelamento | F01 |
-| 3 | F03 | Compra, vagas, gateway e "Meus ingressos" | R05-R09 | modelo de ingresso (status, código, preço pago, canal, check-in), serviço de compra, vagas | F01, F02 |
-| 4 | F04 | API de parceiros | R02, R06, R07 | API do contrato fixo | F02, F03 |
-| 4 | F05 | Check-in | R10 | marca de check-in | F02, F03 |
-| 4 | F06 | Cancelamento e estorno | R11 | evento cancelado, status `cancelled` e `refunded` | F02, F03 |
-| 5 | F07 | Painel | R12 | números do evento | F03, F04, F05, F06 |
-
-```mermaid
-graph LR
-  F01 --> F02 --> F03
-  F01 --> F03
-  F02 --> F04 & F05 & F06
-  F03 --> F04 & F05 & F06
-  F03 & F04 & F05 & F06 --> F07
-```
-
-A wave 4 é a paralela. Antes dela, F02 e F03 fixam o modelo de dados e os espaços da página de gestão, para reduzir conflito.
-
-O PRD exige pelo menos um critério cross-feature por seta do grafo. Exemplos que o fluxo do avaliador cobra:
-
-- F06 → F03: gateway que responde depois do cancelamento não muda o status.
-- F06 → F04: evento cancelado sai da listagem e a compra responde `event_not_available`.
-- F04 → F07: compra pela API entra nos números do painel.
-- F05 → F07: check-in aumenta o contador sem mudar confirmados.
-- F02 → F03: mudar o preço não altera a receita já vendida; reduzir a lotação abaixo das ocupadas falha.
+Fonte: `docs/PRD.md` (F01 a F07, grafo, waves e critérios). A wave 4 (F04, F05, F06) é a paralela.
 
 ## 5. Skills (mattpocock-skills 1.3.1, `ponytail` e `ponytail-review`)
 

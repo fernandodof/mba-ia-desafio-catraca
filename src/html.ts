@@ -36,6 +36,7 @@ export function sendPage(reply: FastifyReply, title: string, content: Html) {
   const nav = user
     ? html`<span>${user.name}</span>
         ${user.role === 'organizer' && html`<a href="/organizer">Área do organizador</a>`}
+        ${user.role === 'participant' && html`<a href="/tickets">Meus ingressos</a>`}
         <form method="post" action="/logout"><button>Sair</button></form>`
     : html`<a href="/login">Entrar</a> <a href="/signup">Criar conta</a>`;
 

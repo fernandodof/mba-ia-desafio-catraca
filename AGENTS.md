@@ -36,8 +36,10 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 - Evento: "está à venda" é só `isOnSale` / `ON_SALE_SQL` (`src/events/model.ts`). Rota sobre um evento do organizador busca por `findOwnedEvent` (`lock: true` dentro de transação); `null` é 404, por `sendEventNotFound` (`src/events/manage.ts`).
 - Página de gestão: responda com `sendManagePage` (`src/events/manage.ts`). F05, F06 e F07 editam só o próprio arquivo em `src/events/sections/`; as rotas de F05 e F06 vão em `checkinRoutes` e `cancelRoutes`, já registrados.
 - Dinheiro em centavos e datas em `-03:00`: formate e leia por `src/format.ts`.
+- Ingresso (`src/tickets/`): compra só por `purchaseTicket` (`purchase.ts`); tipo, rótulos, busca por id e código, `OCCUPYING_SQL` e vagas (`getSeats`, `listOnSaleEvents`) em `model.ts`; resposta do gateway em `gateway.ts`. Mudança de status exige o status anterior no `WHERE` (ADR 0003).
 - Testes em `test/*.test.ts`, pela interface HTTP (`startApp` e `postForm` em `test/helpers.ts`). Os arquivos rodam em paralelo no mesmo banco: crie dados inéditos.
-- Cada feature acrescenta os seus passos ao `scripts/avaliador.mjs` (só Node, sem dependências).
+- Cada feature acrescenta os seus passos ao `scripts/avaliador.mjs` (só Node, sem dependências), usando os helpers do topo.
+- Nos testes, use `publishEvent`, `buyTicket` e `resolveGateway` de `test/helpers.ts`. O laço do gateway não roda neles, e os gates definem `GATEWAY_DELAY_SCALE` (só para testes).
 - Dependência nova só com necessidade clara (`docs/adr/0001-stack.md`).
 
 ## Processo
@@ -62,7 +64,7 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 | `docs/estado.json` | Status e último relatório de cada feature |
 | `docs/pesquisa/` | Pesquisas que embasam decisões |
 | `docs/agents/` | Uso do tracker e dos documentos de domínio |
-| `src/` | `app.ts` (rotas), `server.ts` (migra, semeia, escuta), `config.ts`, `db.ts`, `migrate.ts`, `seed.ts`, `html.ts`, `format.ts`, `storefront.ts`, `auth/`, `events/` |
+| `src/` | `app.ts` (rotas), `server.ts` (migra, semeia, escuta), `config.ts`, `db.ts`, `migrate.ts`, `seed.ts`, `html.ts`, `format.ts`, `storefront.ts`, `auth/`, `events/`, `tickets/` |
 | `migrations/` | Esquema do banco, em ordem |
 | `test/` | Testes automatizados |
 | `scripts/`, `compose.yaml`, `compose.gates.yaml`, `Dockerfile` | Ambiente e gates |

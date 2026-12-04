@@ -18,6 +18,10 @@ jobs:
       - run: scripts/up.sh
       - run: node scripts/avaliador.mjs
       - run: scripts/down.sh
+      # Derrubar não pode deixar porta respondendo nem container rodando.
+      - run: |
+          if curl -fsS --max-time 3 http://localhost:3000/health; then exit 1; fi
+          test -z "$(docker ps -q)"
       - run: scripts/up.sh
       - run: node scripts/avaliador.mjs
       - run: bash -c '. scripts/env.sh && docker compose logs app'

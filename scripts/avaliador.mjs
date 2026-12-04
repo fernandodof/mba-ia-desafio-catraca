@@ -89,3 +89,62 @@ await step('área do organizador barrada para visitante e participante', async (
     assert.equal((await page('/organizer')).status, 403);
   }
 });
+
+/** Data e hora em `-03:00`, no formato do campo `datetime-local`, a `days` dias de agora. */
+const dateInput = (days) =>
+  new Date(Date.now() + days * 86_400_000 - 3 * 3_600_000).toISOString().slice(0, 16);
+
+const e1 = {
+  name: `E1 ${Date.now()}`,
+  startsAt: dateInput(30),
+  venue: 'Auditório do avaliador',
+  capacity: '2',
+  price: '100',
+};
+let organizerA;
+let e1Url;
+
+await step('A cria E1, que fica fora da vitrine', async () => {
+  organizerA = await login(organizers[0], '/organizer');
+  const created = await organizerA('/organizer/events', e1);
+  assert.equal(created.status, 303);
+  e1Url = created.location;
+  assert.match(e1Url, /^\/organizer\/events\/evt_\w+$/);
+  assert.match((await organizerA(e1Url)).body, /Rascunho/);
+  assert.doesNotMatch((await browser()('/')).body, new RegExp(e1.name));
+});
+
+await step('evento com data de ontem é rejeitado, ao criar e ao editar', async () => {
+  const past = { ...e1, name: `Passado ${Date.now()}`, startsAt: dateInput(-1) };
+  assert.equal((await organizerA('/organizer/events', past)).status, 422);
+  assert.equal((await organizerA(e1Url, past)).status, 422);
+  assert.doesNotMatch((await organizerA('/organizer')).body, new RegExp(past.name));
+});
+
+await step('E1 publicado aparece na vitrine', async () => {
+  assert.equal((await organizerA(`${e1Url}/publish`, {})).status, 303);
+  const { body } = await browser()('/');
+  for (const text of [e1.name, e1.venue, 'R\\$ 100,00']) assert.match(body, new RegExp(text));
+});
+
+await step('B, participante e visitante não veem E1 pela lista nem pela URL', async () => {
+  const secret = new RegExp(e1.name);
+  const other = await login(organizers[1], '/organizer');
+  assert.doesNotMatch((await other('/organizer')).body, secret);
+
+  for (const [page, status] of [
+    [other, 404],
+    [await login(seedParticipant, '/'), 403],
+    [browser(), 303],
+  ]) {
+    for (const response of [
+      await page(e1Url),
+      await page(e1Url, { ...e1, name: 'Invadido' }),
+      await page(`${e1Url}/publish`, {}),
+    ]) {
+      assert.equal(response.status, status);
+      assert.doesNotMatch(response.body, secret);
+    }
+  }
+  assert.match((await organizerA(e1Url)).body, secret);
+});

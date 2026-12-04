@@ -22,7 +22,8 @@ const newCode = () =>
 
 /**
  * O único caminho de compra (R06, R07). Os erros são testados na ordem do tipo `PurchaseError`.
- * Quem chama valida `buyerEmail`.
+ * Quem chama garante que os campos são strings (um corpo JSON pode trazer outro tipo) e que
+ * `buyerEmail` é válido e sem byte nulo (`isEmail`).
  */
 export async function purchaseTicket(
   input: PurchaseInput,

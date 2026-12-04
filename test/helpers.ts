@@ -142,5 +142,14 @@ export async function buyTicket(
  */
 export async function resolveGateway(...ticketIds: string[]) {
   await pool.query('UPDATE tickets SET gateway_due_at = now() WHERE id = ANY($1)', [ticketIds]);
-  await resolveDueTickets();
+  // `SKIP LOCKED`: outro arquivo de teste pode estar com a linha travada; repete até responder.
+  do {
+    await resolveDueTickets();
+  } while (
+    (
+      await pool.query("SELECT 1 FROM tickets WHERE id = ANY($1) AND status = 'pending'", [
+        ticketIds,
+      ])
+    ).rowCount
+  );
 }

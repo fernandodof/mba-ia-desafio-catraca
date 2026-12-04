@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Reproduz o fluxo público de docs/aceite.md contra um ambiente já no ar.
-// Pode rodar várias vezes. Cada feature acrescenta os seus passos no fim.
+// Pode rodar várias vezes. Cada feature acrescenta os seus passos no seu bloco.
 import assert from 'node:assert/strict';
 
 const WEB = process.env.WEB ?? 'http://localhost:3000';
@@ -174,6 +174,56 @@ await step('E1 publicado aparece na vitrine', async () => {
   for (const text of [e1.name, e1.venue, 'R\\$ 100,00']) assert.match(body, new RegExp(text));
 });
 
+const e1Id = e1Url.split('/').at(-1);
+const buyer = await login(participant, '/');
+let t1;
+
+await step('participante compra E1 com 0001: pendente, depois confirmado em até 5 s', async () => {
+  t1 = await purchase(buyer, e1Id, '4000000000000001');
+  assert.equal(t1.event, e1.name);
+  assert.equal(t1.status, 'pendente');
+  assert.match(t1.code, /^[A-Z0-9]{8}$/);
+  await waitStatus(buyer, t1.code, 'confirmado');
+});
+
+// --- F04: passos 6 a 8, 15 e 16 (API de parceiros) ---
+// Ao fim do passo 8, E1 precisa de 2 ingressos ocupando vaga: o passo de lotação conta com isso.
+
+await step('E1 sem vaga mostra "Ingressos esgotados" e recusa a compra', async () => {
+  const other = await newParticipant();
+  const t3 = await purchase(other, e1Id, '4000000000000001');
+  assert.equal((await myTickets(other)).length, 1);
+  assert.notEqual(t3.code, t1.code);
+
+  const card = await storefrontCard(buyer, e1.name);
+  assert.match(card, /Ingressos esgotados/);
+  assert.doesNotMatch(card, /<form/);
+  const refused = await buy(buyer, e1Id, '4000000000000001');
+  assert.equal(refused.status, 409);
+  assert.match(refused.body, /Ingressos esgotados/);
+  assert.equal((await myTickets(buyer)).length, 1);
+  await waitStatus(other, t3.code, 'confirmado');
+});
+
+// --- fim F04 ---
+
+await step(
+  'lotação 1 é rejeitada; preço 150 e lotação 3 valem para a compra seguinte',
+  async () => {
+    assert.equal((await organizerA(e1Url, { ...e1, capacity: '1' })).status, 422);
+    assert.equal((await organizerA(e1Url, { ...e1, capacity: '3', price: '150' })).status, 303);
+    assert.match(await storefrontCard(buyer, e1.name), /R\$ 150,00/);
+    const t4 = await purchase(buyer, e1Id, '4000000000000001');
+    await waitStatus(buyer, t4.code, 'confirmado');
+    assert.match(await storefrontCard(buyer, e1.name), /Ingressos esgotados/);
+  },
+);
+
+// --- F05: passo 10 (check-in) ---
+// O ingresso recusado (final 0002) é criado aqui, sem depender dos da F04.
+
+// --- fim F05 ---
+
 await step('B, participante e visitante não veem E1 pela lista nem pela URL', async () => {
   const secret = new RegExp(e1.name);
   const other = await login(organizers[1], '/organizer');
@@ -196,42 +246,6 @@ await step('B, participante e visitante não veem E1 pela lista nem pela URL', a
   assert.match((await organizerA(e1Url)).body, secret);
 });
 
-const e1Id = e1Url.split('/').at(-1);
-const buyer = await login(participant, '/');
-let t1;
+// --- F06: passos 12 a 14 (cancelamento) ---
 
-await step('participante compra E1 com 0001: pendente, depois confirmado em até 5 s', async () => {
-  t1 = await purchase(buyer, e1Id, '4000000000000001');
-  assert.equal(t1.event, e1.name);
-  assert.equal(t1.status, 'pendente');
-  assert.match(t1.code, /^[A-Z0-9]{8}$/);
-  await waitStatus(buyer, t1.code, 'confirmado');
-});
-
-await step('E1 sem vaga mostra "Ingressos esgotados" e recusa a compra', async () => {
-  const other = await newParticipant();
-  const t3 = await purchase(other, e1Id, '4000000000000001');
-  assert.equal((await myTickets(other)).length, 1);
-  assert.notEqual(t3.code, t1.code);
-
-  const card = await storefrontCard(buyer, e1.name);
-  assert.match(card, /Ingressos esgotados/);
-  assert.doesNotMatch(card, /<form/);
-  const refused = await buy(buyer, e1Id, '4000000000000001');
-  assert.equal(refused.status, 409);
-  assert.match(refused.body, /Ingressos esgotados/);
-  assert.equal((await myTickets(buyer)).length, 1);
-  await waitStatus(other, t3.code, 'confirmado');
-});
-
-await step(
-  'lotação 1 é rejeitada; preço 150 e lotação 3 valem para a compra seguinte',
-  async () => {
-    assert.equal((await organizerA(e1Url, { ...e1, capacity: '1' })).status, 422);
-    assert.equal((await organizerA(e1Url, { ...e1, capacity: '3', price: '150' })).status, 303);
-    assert.match(await storefrontCard(buyer, e1.name), /R\$ 150,00/);
-    const t4 = await purchase(buyer, e1Id, '4000000000000001');
-    await waitStatus(buyer, t4.code, 'confirmado');
-    assert.match(await storefrontCard(buyer, e1.name), /Ingressos esgotados/);
-  },
-);
+// --- fim F06 ---

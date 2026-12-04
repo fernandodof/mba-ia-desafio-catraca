@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { isEmail } from '../src/auth/routes.js';
 import { pool } from '../src/db.js';
 import { seedAccounts } from '../src/seed.js';
 import { loggedInAs, newAccount, postForm, sessionCookie, startApp } from './helpers.js';
@@ -10,6 +11,13 @@ const app = startApp();
 async function homeFor(cookies: Record<string, string>) {
   return (await app().inject({ url: '/', cookies })).body;
 }
+
+test('isEmail aceita endereço comum e recusa malformado, longo ou com byte nulo', () => {
+  assert.ok(isEmail('a@b.dev'));
+  for (const bad of ['', 'a@b', 'a b@c.dev', 'a\0@b.dev', `${'a'.repeat(250)}@b.dev`]) {
+    assert.ok(!isEmail(bad), JSON.stringify(bad));
+  }
+});
 
 test('cadastro cria participante, entra, sai e entra de novo', async () => {
   const account = newAccount();

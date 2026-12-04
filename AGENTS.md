@@ -38,7 +38,7 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 - Dinheiro em centavos e datas em `-03:00`: formate e leia por `src/format.ts`.
 - Ingresso (`src/tickets/`): compra só por `purchaseTicket` (`purchase.ts`); tipo, rótulos, busca por id e código, `OCCUPYING_SQL` e vagas (`getSeats`, `listOnSaleEvents`) em `model.ts`; resposta do gateway em `gateway.ts`. Mudança de status exige o status anterior no `WHERE` (ADR 0003).
 - Testes em `test/*.test.ts`, pela interface HTTP (`startApp` e `postForm` em `test/helpers.ts`). Os arquivos rodam em paralelo no mesmo banco: crie dados inéditos.
-- Cada feature acrescenta os seus passos ao `scripts/avaliador.mjs` (só Node, sem dependências), usando os helpers do topo.
+- Cada feature acrescenta os seus passos ao `scripts/avaliador.mjs` (só Node, sem dependências), no bloco comentado dela, usando os helpers do topo.
 - Nos testes, use `publishEvent`, `buyTicket` e `resolveGateway` de `test/helpers.ts`. O laço do gateway não roda neles, e os gates definem `GATEWAY_DELAY_SCALE` (só para testes).
 - Dependência nova só com necessidade clara (`docs/adr/0001-stack.md`).
 

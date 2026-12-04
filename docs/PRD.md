@@ -12,15 +12,15 @@ Papéis: visitante, participante, organizador (vem da seed) e parceiro (API com 
 | F02 | Eventos, vitrine e página de gestão | R01, R02, R03, R04, R13 | 2 | modelo de evento (com marcas de publicação e cancelamento), regra "está à venda", guarda de dono, vitrine, página de gestão com um espaço para cada uma: painel, check-in, cancelamento | F01: banco, sessão, papéis, guarda de área, seed |
 | F03 | Compra, vagas, gateway e "Meus ingressos" | R03, R05, R06, R07, R08, R09 | 3 | modelo de ingresso (status, código, preço pago, canal, check-in), serviço de compra com trava, cálculo de vagas (zero em evento com marca de cancelamento), gateway, "Meus ingressos" | F01: sessão de participante, banco. F02: evento, regra "está à venda", vitrine |
 | F04 | API de parceiros | R02, R05, R06, R07 | 4 | as três rotas do contrato fixo | F01: chave de parceiro, banco. F02: regra "está à venda". F03: serviço de compra, vagas, ingresso |
-| F05 | Check-in | R10, R13 | 4 | registro do check-in, mensagens de R10 | F02: guarda de dono, espaço de check-in, marca de cancelamento. F03: ingresso, código, status |
-| F06 | Cancelamento e estorno | R05, R11, R13 | 4 | evento cancelado; ingressos `cancelled` e `refunded` | F02: guarda de dono, espaço de cancelamento, marca de cancelamento. F03: ingresso, status, trava, gateway, cálculo de vagas |
-| F07 | Painel | R12, R03, R05, R13 | 5 | os seis números do evento | F02: guarda de dono, espaço de painel. F03: ingresso, preço pago, vagas. F04: compras pela API. F05: registro do check-in. F06: estornados e evento cancelado |
+| F05 | Check-in | R10, R13 | 4 | registro do check-in, mensagens de R10 | F01: sessão, guarda de área por papel. F02: guarda de dono, espaço de check-in, marca de cancelamento. F03: ingresso, código, status |
+| F06 | Cancelamento e estorno | R05, R11, R13 | 4 | evento cancelado; ingressos `cancelled` e `refunded` | F01: sessão, guarda de área por papel. F02: guarda de dono, espaço de cancelamento, marca de cancelamento. F03: ingresso, status, trava, gateway, cálculo de vagas |
+| F07 | Painel | R12, R03, R05, R13 | 5 | os seis números do evento | F01: sessão, guarda de área por papel. F02: guarda de dono, espaço de painel. F03: ingresso, preço pago, vagas. F04: compras pela API. F05: registro do check-in. F06: estornados e evento cancelado |
 
 ## Dependências e waves
 
 ```mermaid
 graph LR
-  F01 --> F02 & F03 & F04
+  F01 --> F02 & F03 & F04 & F05 & F06 & F07
   F02 --> F03 & F04 & F05 & F06 & F07
   F03 --> F04 & F05 & F06 & F07
   F04 --> F07
@@ -131,6 +131,9 @@ Um por seta do grafo, mais os de integração entre features da wave 4. A coluna
 | X16 | integração F06 + F04 | Evento cancelado sai da listagem da API, a compra dá 404 `event_not_available`, e a consulta mostra `refunded` ou `cancelled` | F07 |
 | X17 | integração F05 + F04 | Check-in de ingresso comprado pela API libera a entrada, e a consulta passa a ter `checkedIn: true` | F07 |
 | X18 | integração F05 + F06 | Depois de cancelar pela página de gestão, o check-in dá "Evento cancelado" ou a mensagem ocupa o lugar do campo | F07 |
+| X19 | F01 → F05 | Só quem tem sessão de organizador, e é dono, faz check-in; participante e visitante são barrados (R13) | F05 |
+| X20 | F01 → F06 | Só quem tem sessão de organizador, e é dono, cancela; participante e visitante são barrados (R13) | F06 |
+| X21 | F01 → F07 | Os números do painel só aparecem na sessão do organizador dono (R13) | F07 |
 
 F07 é a primeira feature depois da integração da wave 4, por isso o contrato dela verifica X16 a X18. O fluxo completo do avaliador (`docs/aceite.md`) é rodado na `main` depois do último merge.
 

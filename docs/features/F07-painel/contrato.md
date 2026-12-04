@@ -36,3 +36,4 @@ Ambiente no ar por `scripts/up.sh`, de um clone limpo do commit, gateway no modo
 | X16 | K07 |
 | X17 | K05 |
 | X18 | K08 |
+| X21 | K09 |

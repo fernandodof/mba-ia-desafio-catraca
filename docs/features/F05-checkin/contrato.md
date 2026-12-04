@@ -28,3 +28,4 @@ Ambiente no ar por `scripts/up.sh`, de um clone limpo do commit (num worktree, u
 | F05-C4 | K07 |
 | X06 | K05, K07 |
 | X10 | K01, K03, K04 |
+| X19 | K07 |

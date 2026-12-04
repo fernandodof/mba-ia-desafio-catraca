@@ -222,6 +222,26 @@ await step(
 // --- F05: passo 10 (check-in) ---
 // O ingresso recusado (final 0002) é criado aqui, sem depender dos da F04.
 
+await step('check-in de T1 libera uma vez; recusado e código inválido não entram', async () => {
+  // E1 está lotado: abre uma vaga para o recusado, que a libera, e volta à lotação 3.
+  const form = { ...e1, capacity: '4', price: '150' };
+  assert.equal((await organizerA(e1Url, form)).status, 303);
+  const other = await newParticipant();
+  const refused = await purchase(other, e1Id, '4000000000000002');
+  await waitStatus(other, refused.code, 'recusado');
+  assert.equal((await organizerA(e1Url, { ...form, capacity: '3' })).status, 303);
+
+  for (const [code, message] of [
+    [t1.code, 'Entrada liberada'],
+    [t1.code, 'Ingresso já utilizado'],
+    [refused.code, 'Ingresso não confirmado'],
+    ['ZZZZZZZZ', 'Ingresso inválido para este evento'],
+  ]) {
+    const { body } = await organizerA(`${e1Url}/checkin`, { code });
+    assert.match(body, new RegExp(`<p role="status">${message}</p>`), `código ${code}`);
+  }
+});
+
 // --- fim F05 ---
 
 await step('B, participante e visitante não veem E1 pela lista nem pela URL', async () => {

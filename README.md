@@ -1,6 +1,6 @@
 # Catraca
 
-Venda de ingressos para eventos pequenos. Hoje: contas, entrada e saída, eventos (criar, editar e publicar), vitrine, compra com gateway simulado, "Meus ingressos", API de parceiros, página de gestão e o ambiente. Check-in, cancelamento e painel chegam nas próximas features (`docs/PRD.md`).
+Venda de ingressos para eventos pequenos: contas, entrada e saída, eventos (criar, editar, publicar e cancelar com estorno), vitrine, compra com gateway simulado, "Meus ingressos", API de parceiros, check-in e painel do evento. Features em `docs/PRD.md`.
 
 ## Como rodar
 

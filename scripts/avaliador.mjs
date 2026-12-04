@@ -94,6 +94,73 @@ async function waitStatus(page, code, status, timeout = 5000) {
   }
 }
 
+/** Chamada à API de parceiros; com `body`, é um `POST` em JSON. `key: null` omite o cabeçalho. */
+async function partner(path, body, key = KEY) {
+  const response = await fetch(`${API}/api/partner${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      ...(key !== null && { 'x-api-key': key }),
+      ...(body && { 'content-type': 'application/json' }),
+    },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+const partnerBuy = (eventId, cardNumber) =>
+  partner(`/events/${eventId}/purchases`, { buyerEmail: 'parceiro@exemplo.dev', cardNumber });
+
+const listed = async (eventId) => (await partner('/events')).body.find(({ id }) => id === eventId);
+
+/** Espera o ingresso chegar ao status pela API, em até `timeout` ms. */
+async function waitPartner(ticketId, status, timeout = 5000) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const current = (await partner(`/tickets/${ticketId}`)).body.status;
+    if (current === status) return;
+    assert.ok(Date.now() < deadline, `ingresso ${ticketId}: ${current}, esperado ${status}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+/** Cria e publica um evento; devolve a URL de gestão e o id. */
+async function publishedEvent(page, fields) {
+  const created = await page('/organizer/events', fields);
+  assert.equal(created.status, 303, `criação de ${fields.name}`);
+  assert.equal((await page(`${created.location}/publish`, {})).status, 303);
+  return { url: created.location, id: created.location.split('/').at(-1) };
+}
+
+/** Faz check-in na página de gestão e confere a mensagem. */
+async function checkIn(page, url, code, message) {
+  const { body } = await page(`${url}/checkin`, { code });
+  assert.match(body, new RegExp(`<p role="status">${message}</p>`), `código ${code}`);
+}
+
+const PANEL = [
+  'Confirmados',
+  'Pendentes',
+  'Check-ins',
+  'Vagas disponíveis',
+  'Receita',
+  'Estornados',
+];
+
+/** Os valores do painel, na ordem de `PANEL`; confere os rótulos. */
+async function panel(page, url) {
+  const { status, body } = await page(url);
+  assert.equal(status, 200, 'página de gestão');
+  const list = body.match(/<h2>Painel<\/h2>\s*<dl>([\s\S]*?)<\/dl>/)?.[1];
+  assert.ok(list, 'a página de gestão não tem painel');
+  const pairs = [...list.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)];
+  assert.deepEqual(
+    pairs.map(([, label]) => label),
+    PANEL,
+  );
+  return pairs.map(([, , value]) => value);
+}
+
 console.log(`Avaliando ${WEB}`);
 
 await step('produto e API acessíveis', async () => {
@@ -150,7 +217,7 @@ const e1 = {
 let organizerA;
 let e1Url;
 
-await step('A cria E1, que fica fora da vitrine', async () => {
+await step('A cria E1, que fica fora da vitrine e da API', async () => {
   organizerA = await login(organizers[0], '/organizer');
   const created = await organizerA('/organizer/events', e1);
   assert.equal(created.status, 303);
@@ -158,6 +225,7 @@ await step('A cria E1, que fica fora da vitrine', async () => {
   assert.match(e1Url, /^\/organizer\/events\/evt_\w+$/);
   assert.match((await organizerA(e1Url)).body, /Rascunho/);
   assert.doesNotMatch((await browser()('/')).body, new RegExp(e1.name));
+  assert.equal(await listed(e1Url.split('/').at(-1)), undefined);
 });
 
 await step('evento com data de ontem é rejeitado, ao criar e ao editar', async () => {
@@ -167,10 +235,12 @@ await step('evento com data de ontem é rejeitado, ao criar e ao editar', async 
   assert.doesNotMatch((await organizerA('/organizer')).body, new RegExp(past.name));
 });
 
-await step('E1 publicado aparece na vitrine', async () => {
+await step('E1 publicado aparece na vitrine e na API', async () => {
   assert.equal((await organizerA(`${e1Url}/publish`, {})).status, 303);
   const { body } = await browser()('/');
   for (const text of [e1.name, e1.venue, 'R\\$ 100,00']) assert.match(body, new RegExp(text));
+  const { priceCents, availableSeats } = await listed(e1Url.split('/').at(-1));
+  assert.deepEqual([priceCents, availableSeats], [10000, 2]);
 });
 
 const e1Id = e1Url.split('/').at(-1);
@@ -188,27 +258,9 @@ await step('participante compra E1 com 0001: pendente, depois confirmado em até
 // --- F04: passos 6 a 8, 15 e 16 (API de parceiros) ---
 // Ao fim do passo 8, E1 precisa de 2 ingressos ocupando vaga: o passo de lotação conta com isso.
 
-/** Chamada à API de parceiros; com `body`, é um `POST` em JSON. `key: null` omite o cabeçalho. */
-async function partner(path, body, key = KEY) {
-  const response = await fetch(`${API}/api/partner${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: {
-      ...(key !== null && { 'x-api-key': key }),
-      ...(body && { 'content-type': 'application/json' }),
-    },
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-  });
-  return { status: response.status, body: await response.json() };
-}
-
-const partnerBuy = (eventId, cardNumber) =>
-  partner(`/events/${eventId}/purchases`, { buyerEmail: 'parceiro@exemplo.dev', cardNumber });
-
-const listed = async (eventId) => (await partner('/events')).body.find(({ id }) => id === eventId);
-
 let t2;
 let t2Started;
+let t3;
 
 await step('API lista E1; compra com 0004 fica pendente e esgota o evento', async () => {
   // t1 ocupa uma das 2 vagas.
@@ -250,23 +302,17 @@ await step('após 45 s, T2 está recusado, há 1 vaga e a nova compra confirma',
   });
   assert.equal((await listed(e1Id)).availableSeats, 1);
 
-  const t3 = await partnerBuy(e1Id, '4000000000000001');
-  assert.equal(t3.status, 202);
-  assert.notEqual(t3.body.code, t1.code);
-  const deadline = Date.now() + 5000;
-  while ((await partner(`/tickets/${t3.body.ticketId}`)).body.status !== 'confirmed') {
-    assert.ok(Date.now() < deadline, 'T3 não confirmou em 5 s');
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
+  const response = await partnerBuy(e1Id, '4000000000000001');
+  assert.equal(response.status, 202);
+  t3 = response.body;
+  assert.notEqual(t3.code, t1.code);
+  await waitPartner(t3.ticketId, 'confirmed');
 });
 
-await step('30 compras simultâneas para 5 vagas: 5×202 e 25×409, em E4 e E5', async () => {
+await step('30 compras simultâneas para 5 vagas: 5×202, 25×409 e painel, em E4 e E5', async () => {
   for (const label of ['E4', 'E5']) {
     const name = `${label} ${Date.now()}`;
-    const created = await organizerA('/organizer/events', { ...e1, name, capacity: '5' });
-    assert.equal(created.status, 303);
-    assert.equal((await organizerA(`${created.location}/publish`, {})).status, 303);
-    const eventId = created.location.split('/').at(-1);
+    const { url, id: eventId } = await publishedEvent(organizerA, { ...e1, name, capacity: '5' });
 
     const responses = await Promise.all(
       Array.from({ length: 30 }, () => partnerBuy(eventId, '4000000000000001')),
@@ -274,6 +320,16 @@ await step('30 compras simultâneas para 5 vagas: 5×202 e 25×409, em E4 e E5',
     const statuses = responses.map((response) => response.status).sort();
     assert.deepEqual(statuses, [...Array(5).fill(202), ...Array(25).fill(409)]);
     assert.equal((await listed(eventId)).availableSeats, 0);
+
+    // F07: em até 10 s, o painel mostra 5 confirmados e 0 vagas.
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const [confirmed, pending, , available] = await panel(organizerA, url);
+      assert.equal(available, '0');
+      if (confirmed === '5' && pending === '0') break;
+      assert.ok(Date.now() < deadline, `${label}: ${confirmed} confirmados após 10 s`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
   }
 });
 
@@ -308,27 +364,33 @@ await step(
   },
 );
 
+// --- F07: painel (passos 9, 10, 14 e 15) ---
+
+await step('painel de E1: 3 confirmados e receita de R$ 350,00', async () => {
+  assert.deepEqual(await panel(organizerA, e1Url), ['3', '0', '0', '0', 'R$ 350,00', '0']);
+});
+
+// --- fim F07 ---
+
 // --- F05: passo 10 (check-in) ---
-// O ingresso recusado (final 0002) é criado aqui, sem depender dos da F04.
 
-await step('check-in de T1 libera uma vez; recusado e código inválido não entram', async () => {
-  // E1 está lotado: abre uma vaga para o recusado, que a libera, e volta à lotação 3.
-  const form = { ...e1, capacity: '4', price: '150' };
-  assert.equal((await organizerA(e1Url, form)).status, 303);
-  const other = await newParticipant();
-  const refused = await purchase(other, e1Id, '4000000000000002');
-  await waitStatus(other, refused.code, 'recusado');
-  assert.equal((await organizerA(e1Url, { ...form, capacity: '3' })).status, 303);
-
+await step('check-in de T1 libera uma vez; T2 recusado e código inválido não entram', async () => {
   for (const [code, message] of [
     [t1.code, 'Entrada liberada'],
     [t1.code, 'Ingresso já utilizado'],
-    [refused.code, 'Ingresso não confirmado'],
+    [t2.code, 'Ingresso não confirmado'],
     ['ZZZZZZZZ', 'Ingresso inválido para este evento'],
   ]) {
-    const { body } = await organizerA(`${e1Url}/checkin`, { code });
-    assert.match(body, new RegExp(`<p role="status">${message}</p>`), `código ${code}`);
+    await checkIn(organizerA, e1Url, code, message);
   }
+  assert.deepEqual(await panel(organizerA, e1Url), ['3', '0', '1', '0', 'R$ 350,00', '0']);
+});
+
+await step('check-in de T3, comprado pela API, aparece na consulta e no painel', async () => {
+  assert.equal((await partner(`/tickets/${t3.ticketId}`)).body.checkedIn, false);
+  await checkIn(organizerA, e1Url, t3.code, 'Entrada liberada');
+  assert.equal((await partner(`/tickets/${t3.ticketId}`)).body.checkedIn, true);
+  assert.deepEqual(await panel(organizerA, e1Url), ['3', '0', '2', '0', 'R$ 350,00', '0']);
 });
 
 // --- fim F05 ---
@@ -347,6 +409,8 @@ await step('B, participante e visitante não veem E1 pela lista nem pela URL', a
       await page(e1Url),
       await page(e1Url, { ...e1, name: 'Invadido' }),
       await page(`${e1Url}/publish`, {}),
+      await page(`${e1Url}/checkin`, { code: t1.code }),
+      await page(`${e1Url}/cancel`, {}),
     ]) {
       assert.equal(response.status, status);
       assert.doesNotMatch(response.body, secret);
@@ -355,8 +419,17 @@ await step('B, participante e visitante não veem E1 pela lista nem pela URL', a
   assert.match((await organizerA(e1Url)).body, secret);
 });
 
+await step('código de E2, do organizador B, é inválido no check-in de E1', async () => {
+  const organizerB = await login(organizers[1], '/organizer');
+  const fields = { ...e1, name: `E2 ${Date.now()}`, capacity: '1', price: '20' };
+  const e2 = await publishedEvent(organizerB, fields);
+  const bought = await partnerBuy(e2.id, '4000000000000001');
+  assert.equal(bought.status, 202);
+  await checkIn(organizerA, e1Url, bought.body.code, 'Ingresso inválido para este evento');
+});
+
 // --- F06: passos 12 a 14 (cancelamento) ---
-// Compras pela vitrine; a parte da API (passo 13) e a do check-in (passo 14) são de outras features.
+// T5 e T6 vêm da API, que mostra o status deles; T7, pendente, cobre a compra pela vitrine.
 
 const e3 = { ...e1, name: `E3 ${Date.now()}`, capacity: '5', price: '50' };
 const e3Buyer = await newParticipant();
@@ -364,6 +437,7 @@ let e3Url;
 let e3Id;
 let t5;
 let t6;
+let t7;
 let t5BoughtAt;
 
 await step('cancelar E3 com um confirmado e um pendente', async () => {
@@ -376,9 +450,10 @@ await step('cancelar E3 com um confirmado e um pendente', async () => {
   assert.equal((await organizerA(`${e3Url}/publish`, {})).status, 303);
 
   t5BoughtAt = Date.now();
-  t5 = await purchase(e3Buyer, e3Id, '4000000000000003');
-  t6 = await purchase(e3Buyer, e3Id, '4000000000000001');
-  await waitStatus(e3Buyer, t6.code, 'confirmado');
+  t5 = (await partnerBuy(e3Id, '4000000000000003')).body;
+  t6 = (await partnerBuy(e3Id, '4000000000000001')).body;
+  t7 = await purchase(e3Buyer, e3Id, '4000000000000003');
+  await waitPartner(t6.ticketId, 'confirmed');
 
   assert.match((await organizerA(e3Url)).body, /Cancelar evento/);
   const cancelled = await organizerA(`${e3Url}/cancel`, {});
@@ -388,15 +463,21 @@ await step('cancelar E3 com um confirmado e um pendente', async () => {
 });
 
 await step(
-  'E3 cancelado: fora da vitrine, sem venda nem edição, T6 estornado e T5 cancelado',
+  'E3 cancelado: fora da vitrine e da API, sem venda nem edição, estornos e cancelamentos',
   async () => {
     await Promise.all([
-      waitStatus(e3Buyer, t6.code, 'estornado', 10_000),
-      waitStatus(e3Buyer, t5.code, 'cancelado', 10_000),
+      waitPartner(t6.ticketId, 'refunded', 10_000),
+      waitPartner(t5.ticketId, 'cancelled', 10_000),
+      waitStatus(e3Buyer, t7.code, 'cancelado', 10_000),
     ]);
+    assert.equal(await listed(e3Id), undefined);
+    assert.deepEqual(await partnerBuy(e3Id, '4000000000000001'), {
+      status: 404,
+      body: { error: 'event_not_available' },
+    });
     assert.equal(await storefrontCard(e3Buyer, e3.name), undefined);
     assert.equal((await buy(e3Buyer, e3Id, '4000000000000001')).status, 404);
-    assert.equal((await myTickets(e3Buyer)).length, 2);
+    assert.equal((await myTickets(e3Buyer)).length, 1);
 
     const manage = (await organizerA(e3Url)).body;
     assert.match(manage, /Cancelado/);
@@ -413,8 +494,25 @@ await step(
 
 await step('45 s depois da compra, T5 continua cancelado', async () => {
   await new Promise((resolve) => setTimeout(resolve, t5BoughtAt + 45_000 - Date.now()));
-  const status = Object.fromEntries((await myTickets(e3Buyer)).map((t) => [t.code, t.status]));
-  assert.deepEqual(status, { [t5.code]: 'cancelado', [t6.code]: 'estornado' });
+  assert.equal((await partner(`/tickets/${t5.ticketId}`)).body.status, 'cancelled');
+  assert.equal((await partner(`/tickets/${t6.ticketId}`)).body.status, 'refunded');
+  assert.deepEqual(
+    (await myTickets(e3Buyer)).map(({ code, status }) => [code, status]),
+    [[t7.code, 'cancelado']],
+  );
 });
 
 // --- fim F06 ---
+
+// --- F07: painel e check-in depois do cancelamento (passo 14) ---
+
+await step(
+  'check-in de C6 dá "Evento cancelado" e o painel de E3 zera, com 1 estornado',
+  async () => {
+    assert.match((await organizerA(e3Url)).body, /<p>Evento cancelado<\/p>/);
+    await checkIn(organizerA, e3Url, t6.code, 'Evento cancelado');
+    assert.deepEqual(await panel(organizerA, e3Url), ['0', '0', '0', '0', 'R$ 0,00', '1']);
+  },
+);
+
+// --- fim F07 ---

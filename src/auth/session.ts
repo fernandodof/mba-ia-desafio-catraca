@@ -36,10 +36,10 @@ export async function endSession(request: FastifyRequest, reply: FastifyReply): 
   reply.clearCookie(COOKIE, cookieOptions);
 }
 
-/** Hook `onRequest`: preenche `request.user` a partir do cookie. */
+/** Hook `onRequest`: preenche `request.user` a partir do cookie; a API não usa sessão. */
 export async function loadUser(request: FastifyRequest): Promise<void> {
   const token = request.cookies[COOKIE];
-  if (!token) return;
+  if (!token || request.url.startsWith('/api/')) return;
   const { rows } = await pool.query<User>(
     `SELECT u.id, u.name, u.email, u.role
      FROM sessions s JOIN users u ON u.id = s.user_id

@@ -232,7 +232,7 @@ await step('antes de 30 s, a API dá 409 e a vitrine mostra "Ingressos esgotados
   const card = await storefrontCard(buyer, e1.name);
   assert.match(card, /Ingressos esgotados/);
   assert.doesNotMatch(card, /<form/);
-  const onStorefront = await buy(buyer, e1Id, '4000000000000001');
+  const onStorefront = await buy(await newParticipant(), e1Id, '4000000000000001');
   assert.equal(onStorefront.status, 409);
   assert.match(onStorefront.body, /Ingressos esgotados/);
   assert.ok(Date.now() - t2Started < 30_000);
@@ -250,10 +250,14 @@ await step('após 45 s, T2 está recusado, há 1 vaga e a nova compra confirma',
   });
   assert.equal((await listed(e1Id)).availableSeats, 1);
 
-  const other = await newParticipant();
-  const t3 = await purchase(other, e1Id, '4000000000000001');
-  assert.notEqual(t3.code, t1.code);
-  await waitStatus(other, t3.code, 'confirmado');
+  const t3 = await partnerBuy(e1Id, '4000000000000001');
+  assert.equal(t3.status, 202);
+  assert.notEqual(t3.body.code, t1.code);
+  const deadline = Date.now() + 5000;
+  while ((await partner(`/tickets/${t3.body.ticketId}`)).body.status !== 'confirmed') {
+    assert.ok(Date.now() < deadline, 'T3 não confirmou em 5 s');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 });
 
 await step('30 compras simultâneas para 5 vagas: 5×202 e 25×409, em E4 e E5', async () => {

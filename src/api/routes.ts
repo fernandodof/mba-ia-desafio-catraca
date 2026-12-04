@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { FastifyError, FastifyInstance } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isEmail } from '../auth/routes.js';
 import { config } from '../config.js';
 import { formatIso } from '../format.js';
@@ -9,6 +9,9 @@ import { type PurchaseError, purchaseTicket } from '../tickets/purchase.js';
 // Os resumos têm sempre o mesmo tamanho, como `timingSafeEqual` exige.
 const digest = (value: string) => createHash('sha256').update(value).digest();
 const keyDigest = digest(config.partnerApiKey);
+const hasKey = (request: FastifyRequest) =>
+  timingSafeEqual(digest(String(request.headers['x-api-key'] ?? '')), keyDigest);
+const unauthorized = (reply: FastifyReply) => reply.code(401).send({ error: 'unauthorized' });
 
 const refusals: Record<PurchaseError, { status: number; error: string }> = {
   invalid_card: { status: 422, error: 'invalid_request' },
@@ -23,13 +26,19 @@ function purchaseBody(body: unknown) {
   return typeof cardNumber === 'string' ? { buyerEmail, cardNumber } : null;
 }
 
+/** URL mal codificada não chega às rotas nem aos hooks: a chave e o 404 se repetem aqui. */
+export function frameworkErrors(error: FastifyError, request: FastifyRequest, reply: FastifyReply) {
+  if (!request.url.startsWith('/api/partner/')) return reply.send(error);
+  if (!hasKey(request)) return unauthorized(reply);
+  const isTicket = request.url.startsWith('/api/partner/tickets/');
+  return reply.code(404).send({ error: isTicket ? 'ticket_not_found' : 'event_not_available' });
+}
+
 /** API de parceiros (contrato fixo no `PLANO.md`); registre com o prefixo `/api/partner`. */
 export async function partnerRoutes(app: FastifyInstance) {
   // `onRequest`: antes de o corpo ser lido.
   app.addHook('onRequest', async (request, reply) => {
-    if (!timingSafeEqual(digest(String(request.headers['x-api-key'] ?? '')), keyDigest)) {
-      return reply.code(401).send({ error: 'unauthorized' });
-    }
+    if (!hasKey(request)) return unauthorized(reply);
   });
 
   // Só JSON: qualquer outro tipo de conteúdo é corpo inválido.

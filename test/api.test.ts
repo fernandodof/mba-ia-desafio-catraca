@@ -222,3 +222,39 @@ test('30 compras simultâneas para 5 vagas: 5×202 e 25×409, em eventos novos (
     assert.equal((await storedTickets(id)).length, 5);
   }
 });
+
+test('URL mal codificada: sem a chave 401, com a chave o 404 da rota (F04-C1)', async () => {
+  const urls = [
+    ['GET', '/api/partner/tickets/%', 'ticket_not_found'],
+    ['POST', '/api/partner/events/%FF/purchases', 'event_not_available'],
+  ] as const;
+  for (const [method, url, error] of urls) {
+    for (const headers of [{}, { 'x-api-key': 'errada' }]) {
+      const refused = await app().inject({ method, url, headers });
+      assert.equal(refused.statusCode, 401, url);
+      assert.deepEqual(refused.json(), { error: 'unauthorized' });
+    }
+    const missing = await app().inject({ method, url, headers: auth });
+    assert.equal(missing.statusCode, 404, url);
+    assert.deepEqual(missing.json(), { error });
+  }
+  const outside = await app().inject('/events/%');
+  assert.equal(outside.statusCode, 400);
+  assert.equal(outside.json().code, 'FST_ERR_BAD_URL');
+});
+
+test('erro de servidor na API continua 500, não vira 422', async (t) => {
+  t.mock.method(pool, 'connect', async () => {
+    throw new Error('detalhe interno');
+  });
+  const response = await purchase('evt_nada');
+  assert.equal(response.statusCode, 500);
+  assert.deepEqual(response.json(), { error: 'internal_error' });
+});
+
+test('a API não consulta a sessão do cookie', async (t) => {
+  const query = t.mock.method(pool, 'query');
+  const response = await app().inject({ url: '/api/partner/events', cookies: { sid: 'x' } });
+  assert.equal(response.statusCode, 401);
+  assert.equal(query.mock.callCount(), 0);
+});

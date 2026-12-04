@@ -65,7 +65,7 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 | `docs/estado.json` | Status e último relatório de cada feature |
 | `docs/pesquisa/` | Pesquisas que embasam decisões |
 | `docs/agents/` | Uso do tracker e dos documentos de domínio |
-| `src/` | `app.ts` (rotas), `server.ts` (migra, semeia, escuta), `config.ts`, `db.ts`, `migrate.ts`, `seed.ts`, `html.ts`, `format.ts`, `storefront.ts`, `auth/`, `events/`, `tickets/` |
+| `src/` | `app.ts` (rotas), `server.ts` (migra, semeia, escuta), `config.ts`, `db.ts`, `migrate.ts`, `seed.ts`, `html.ts`, `format.ts`, `storefront.ts`, `api/` (parceiros), `auth/`, `events/`, `tickets/` |
 | `migrations/` | Esquema do banco, em ordem |
 | `test/` | Testes automatizados |
 | `scripts/`, `compose.yaml`, `compose.gates.yaml`, `Dockerfile` | Ambiente e gates |

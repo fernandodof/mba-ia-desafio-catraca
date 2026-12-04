@@ -1,6 +1,6 @@
 # Catraca
 
-Venda de ingressos para eventos pequenos. Hoje: contas, entrada e saída, eventos (criar, editar e publicar), vitrine, compra com gateway simulado, "Meus ingressos", página de gestão e o ambiente. API de parceiros, check-in, cancelamento e painel chegam nas próximas features (`docs/PRD.md`).
+Venda de ingressos para eventos pequenos. Hoje: contas, entrada e saída, eventos (criar, editar e publicar), vitrine, compra com gateway simulado, "Meus ingressos", API de parceiros, página de gestão e o ambiente. Check-in, cancelamento e painel chegam nas próximas features (`docs/PRD.md`).
 
 ## Como rodar
 
@@ -22,7 +22,7 @@ O pagamento é simulado pelo final do cartão (16 dígitos): `0001` aprova e `00
 | O quê | Endereço |
 |---|---|
 | Produto (`$WEB`) | http://localhost:3000 |
-| API de parceiros (`$API`, chega na F04) | http://localhost:3000 |
+| API de parceiros (`$API`, rotas em `/api/partner`) | http://localhost:3000 |
 | Saúde | http://localhost:3000/health |
 
 A porta é 3000 no checkout principal. Num `git worktree`, ela é derivada do caminho e o `scripts/up.sh` imprime o endereço; `WEB_PORT=4000 scripts/up.sh` escolhe outra. No avaliador, use `WEB=... API=... node scripts/avaliador.mjs`.

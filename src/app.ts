@@ -4,8 +4,10 @@ import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { authRoutes } from './auth/routes.js';
 import { loadUser } from './auth/session.js';
 import { pool } from './db.js';
-import { homeRoutes } from './home.js';
-import { organizerRoutes } from './organizer.js';
+import { eventRoutes } from './events/routes.js';
+import { cancelRoutes } from './events/sections/cancel.js';
+import { checkinRoutes } from './events/sections/checkin.js';
+import { storefrontRoutes } from './storefront.js';
 
 export async function buildApp(options: FastifyServerOptions = {}) {
   const app = Fastify(options);
@@ -32,8 +34,10 @@ export async function buildApp(options: FastifyServerOptions = {}) {
 
   // Uma linha por área/feature.
   app.register(authRoutes);
-  app.register(homeRoutes);
-  app.register(organizerRoutes);
+  app.register(storefrontRoutes);
+  app.register(eventRoutes);
+  app.register(checkinRoutes);
+  app.register(cancelRoutes);
 
   return app;
 }

@@ -182,3 +182,51 @@ test('gateway respondendo durante o cancelamento não deixa ingresso ativo (F06-
     }
   }
 });
+
+test('evento e ingressos mudam na mesma transação (F06-C3)', async () => {
+  const event = await publishEvent(app());
+  const { ticket } = await buyTicket(app(), event.id);
+  const holder = await pool.connect();
+  try {
+    // Confirmação sem commit: o cancelamento para na linha do ingresso.
+    await holder.query('BEGIN');
+    const { rows } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+    await holder.query(
+      "UPDATE tickets SET status = 'confirmed' WHERE id = $1 AND status = 'pending'",
+      [ticket.id],
+    );
+    const cancelling = cancel(event).then((response) => response);
+    const isBlocked = async () =>
+      (
+        await pool.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [
+          rows[0]?.pid,
+        ])
+      ).rowCount;
+    for (let tries = 0; !(await isBlocked()); tries += 1) {
+      assert.ok(tries < 500, 'o cancelamento não parou na trava');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    assert.equal((await storedEvent(event.id)).cancelled_at, null);
+
+    await holder.query('COMMIT');
+    assert.equal((await cancelling).statusCode, 303);
+    assert.equal(await statusOf(ticket.id), 'refunded');
+  } finally {
+    // Sem efeito depois do COMMIT; numa falha, solta a trava.
+    await holder.query('ROLLBACK');
+    holder.release();
+  }
+});
+
+test('de dois cancelamentos simultâneos, só um vale (F06-C2)', async () => {
+  for (let round = 0; round < 5; round += 1) {
+    const event = await publishEvent(app());
+    // Conexões já abertas, para os dois pedidos correrem juntos.
+    await Promise.all(Array.from({ length: 5 }, () => pool.query('SELECT 1')));
+
+    const responses = await Promise.all([cancel(event), cancel(event)]);
+
+    assert.deepEqual(responses.map((r) => r.statusCode).sort(), [303, 409]);
+  }
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Reproduz o fluxo público de docs/aceite.md contra um ambiente já no ar.
-// Pode rodar várias vezes. Cada feature acrescenta os seus passos no fim.
+// Pode rodar várias vezes. Cada feature acrescenta os seus passos no seu bloco.
 import assert from 'node:assert/strict';
 
 const WEB = process.env.WEB ?? 'http://localhost:3000';
@@ -46,6 +46,53 @@ async function login(account, home) {
 async function step(name, check) {
   await check();
   console.log(`ok - ${name}`);
+}
+
+/** Participante novo, criado pela tela, já com sessão. */
+async function newParticipant() {
+  const page = browser();
+  const email = `comprador-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.dev`;
+  const response = await page('/signup', { name: 'Comprador', email, password: 'senha-de-compra' });
+  assert.equal(response.status, 303, `cadastro de ${email}`);
+  return page;
+}
+
+/** O bloco do evento na vitrine, ou `undefined` se ele não está lá. */
+const storefrontCard = async (page, name) =>
+  (await page('/')).body.split('<article>').find((card) => card.includes(name));
+
+const buy = (page, eventId, cardNumber) => page(`/events/${eventId}/purchase`, { cardNumber });
+
+/** "Meus ingressos", do mais novo para o mais antigo. */
+async function myTickets(page) {
+  const { status, body } = await page('/tickets');
+  assert.equal(status, 200, 'Meus ingressos');
+  const row = /<tr><td>(.*?)<\/td><td>(.*?)<\/td><td><code>(.*?)<\/code><\/td><\/tr>/g;
+  return [...body.matchAll(row)].map(([, event, label, code]) => ({ event, status: label, code }));
+}
+
+/** Compra pela vitrine e devolve o ingresso, como aparece logo depois. */
+async function purchase(page, eventId, cardNumber) {
+  const before = new Set((await myTickets(page)).map((ticket) => ticket.code));
+  const started = Date.now();
+  const response = await buy(page, eventId, cardNumber);
+  assert.equal(response.status, 303, `compra em ${eventId}`);
+  assert.equal(response.location, '/tickets');
+  assert.ok(Date.now() - started < 1000, 'a compra esperou demais');
+  const ticket = (await myTickets(page)).find(({ code }) => !before.has(code));
+  assert.ok(ticket, 'o ingresso não apareceu em Meus ingressos');
+  return ticket;
+}
+
+/** Espera o ingresso chegar ao status, em até `timeout` ms. */
+async function waitStatus(page, code, status, timeout = 5000) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const current = (await myTickets(page)).find((ticket) => ticket.code === code)?.status;
+    if (current === status) return;
+    assert.ok(Date.now() < deadline, `ingresso ${code}: ${current}, esperado ${status}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 console.log(`Avaliando ${WEB}`);
@@ -127,6 +174,56 @@ await step('E1 publicado aparece na vitrine', async () => {
   for (const text of [e1.name, e1.venue, 'R\\$ 100,00']) assert.match(body, new RegExp(text));
 });
 
+const e1Id = e1Url.split('/').at(-1);
+const buyer = await login(participant, '/');
+let t1;
+
+await step('participante compra E1 com 0001: pendente, depois confirmado em até 5 s', async () => {
+  t1 = await purchase(buyer, e1Id, '4000000000000001');
+  assert.equal(t1.event, e1.name);
+  assert.equal(t1.status, 'pendente');
+  assert.match(t1.code, /^[A-Z0-9]{8}$/);
+  await waitStatus(buyer, t1.code, 'confirmado');
+});
+
+// --- F04: passos 6 a 8, 15 e 16 (API de parceiros) ---
+// Ao fim do passo 8, E1 precisa de 2 ingressos ocupando vaga: o passo de lotação conta com isso.
+
+await step('E1 sem vaga mostra "Ingressos esgotados" e recusa a compra', async () => {
+  const other = await newParticipant();
+  const t3 = await purchase(other, e1Id, '4000000000000001');
+  assert.equal((await myTickets(other)).length, 1);
+  assert.notEqual(t3.code, t1.code);
+
+  const card = await storefrontCard(buyer, e1.name);
+  assert.match(card, /Ingressos esgotados/);
+  assert.doesNotMatch(card, /<form/);
+  const refused = await buy(buyer, e1Id, '4000000000000001');
+  assert.equal(refused.status, 409);
+  assert.match(refused.body, /Ingressos esgotados/);
+  assert.equal((await myTickets(buyer)).length, 1);
+  await waitStatus(other, t3.code, 'confirmado');
+});
+
+// --- fim F04 ---
+
+await step(
+  'lotação 1 é rejeitada; preço 150 e lotação 3 valem para a compra seguinte',
+  async () => {
+    assert.equal((await organizerA(e1Url, { ...e1, capacity: '1' })).status, 422);
+    assert.equal((await organizerA(e1Url, { ...e1, capacity: '3', price: '150' })).status, 303);
+    assert.match(await storefrontCard(buyer, e1.name), /R\$ 150,00/);
+    const t4 = await purchase(buyer, e1Id, '4000000000000001');
+    await waitStatus(buyer, t4.code, 'confirmado');
+    assert.match(await storefrontCard(buyer, e1.name), /Ingressos esgotados/);
+  },
+);
+
+// --- F05: passo 10 (check-in) ---
+// O ingresso recusado (final 0002) é criado aqui, sem depender dos da F04.
+
+// --- fim F05 ---
+
 await step('B, participante e visitante não veem E1 pela lista nem pela URL', async () => {
   const secret = new RegExp(e1.name);
   const other = await login(organizers[1], '/organizer');
@@ -148,3 +245,7 @@ await step('B, participante e visitante não veem E1 pela lista nem pela URL', a
   }
   assert.match((await organizerA(e1Url)).body, secret);
 });
+
+// --- F06: passos 12 a 14 (cancelamento) ---
+
+// --- fim F06 ---

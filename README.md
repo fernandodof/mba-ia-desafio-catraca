@@ -1,6 +1,6 @@
 # Catraca
 
-Venda de ingressos para eventos pequenos. Hoje: contas, entrada e saída, eventos (criar, editar e publicar), vitrine, página de gestão e o ambiente. Compra, API de parceiros, check-in, cancelamento e painel chegam nas próximas features (`docs/PRD.md`).
+Venda de ingressos para eventos pequenos. Hoje: contas, entrada e saída, eventos (criar, editar e publicar), vitrine, compra com gateway simulado, "Meus ingressos", página de gestão e o ambiente. API de parceiros, check-in, cancelamento e painel chegam nas próximas features (`docs/PRD.md`).
 
 ## Como rodar
 
@@ -14,6 +14,8 @@ scripts/down.sh              # derruba; --volumes apaga o banco
 ```
 
 Não há chave de pagamento nem outra configuração a preencher.
+
+O pagamento é simulado pelo final do cartão (16 dígitos): `0001` aprova e `0002` recusa em até 5 s; `0003` aprova e `0004` recusa em 30 a 40 s; outro final recusa.
 
 ## Endereços
 

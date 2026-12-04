@@ -4,6 +4,7 @@ import { requireRole } from '../auth/guards.js';
 import { newId, pool, transaction } from '../db.js';
 import { formatDateTime } from '../format.js';
 import { html, sendPage } from '../html.js';
+import { getSeats } from '../tickets/model.js';
 import { type EventForm, emptyForm, parseEvent, readForm } from './input.js';
 import { eventForm, sendEventNotFound, sendManagePage } from './manage.js';
 import {
@@ -109,8 +110,13 @@ export async function eventRoutes(app: FastifyInstance) {
       const parsed = parseEvent(form);
       if ('error' in parsed) return { status: 422, error: parsed.error, form };
 
-      // A F03 recusa aqui, já sob a trava, lotação abaixo das vagas ocupadas (R03).
       const { name, startsAt, venue, capacity, priceCents } = parsed.value;
+      // Já sob a trava, em comando separado: nenhuma compra entra no meio (R03, ADR 0002).
+      const { occupiedSeats } = await getSeats(event.id, client);
+      if (capacity < occupiedSeats) {
+        const error = `A lotação não pode ficar abaixo das ${occupiedSeats} vagas ocupadas.`;
+        return { status: 422, error, form };
+      }
       await client.query(
         `UPDATE events SET name = $2, starts_at = $3, venue = $4, capacity = $5, price_cents = $6
          WHERE id = $1`,

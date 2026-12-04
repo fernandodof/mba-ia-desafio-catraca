@@ -4,35 +4,22 @@ import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { pool } from '../src/db.js';
 import { seedAccounts } from '../src/seed.js';
-import { loggedInAs, newAccount, postForm, sessionCookie, startApp } from './helpers.js';
+import {
+  createEvent,
+  loggedInAs,
+  newAccount,
+  newEvent,
+  postForm,
+  sessionCookie,
+  startApp,
+} from './helpers.js';
 
 const app = startApp();
 
 const asOrganizerA = () => loggedInAs(app(), seedAccounts[0]);
 
-/** Campos válidos, com nome inédito. */
-function newEvent(overrides: Record<string, string> = {}) {
-  return {
-    name: `Evento ${randomUUID().slice(0, 8)}`,
-    startsAt: '2099-03-15T20:30',
-    venue: 'Sala Um',
-    capacity: '10',
-    price: '99,90',
-    ...overrides,
-  };
-}
-
 const storefront = async () => (await app().inject('/')).body;
 const manage = (url: string, cookies = {}) => app().inject({ url, cookies });
-
-/** Cria um rascunho e devolve os cookies do dono, a URL de gestão e os campos. */
-async function createEvent(overrides: Record<string, string> = {}) {
-  const cookies = await asOrganizerA();
-  const event = newEvent(overrides);
-  const created = await postForm(app(), '/organizer/events', event, cookies);
-  assert.equal(created.statusCode, 303);
-  return { cookies, event, url: String(created.headers.location) };
-}
 
 const storedEvents = async (name: string) =>
   (await pool.query('SELECT price_cents FROM events WHERE name = $1', [name])).rows;
@@ -67,7 +54,7 @@ test('preço em reais vira centavos exatos (F02-C1)', async () => {
     ['150,00', 15000],
     ['21474836.47', 2147483647],
   ] as const) {
-    const { event } = await createEvent({ price });
+    const { event } = await createEvent(app(), { price });
     assert.deepEqual(await storedEvents(event.name), [{ price_cents: cents }], price);
   }
 });
@@ -89,7 +76,7 @@ const invalid: [string, string][] = [
 ];
 
 test('valores fora de R01 dão 422 ao criar e ao editar, sem gravar (F02-C1, F02-C2)', async () => {
-  const { cookies, event, url } = await createEvent();
+  const { cookies, event, url } = await createEvent(app());
   const before = (await manage(url, cookies)).body;
 
   for (const [field, value] of invalid) {
@@ -108,7 +95,7 @@ test('valores fora de R01 dão 422 ao criar e ao editar, sem gravar (F02-C1, F02
 });
 
 test('o erro de validação repõe o que foi digitado', async () => {
-  const { cookies, url } = await createEvent();
+  const { cookies, url } = await createEvent(app());
   const typed = newEvent({ capacity: 'muitas', price: '1,999' });
 
   for (const target of ['/organizer/events', url]) {
@@ -120,7 +107,7 @@ test('o erro de validação repõe o que foi digitado', async () => {
 });
 
 test('editar muda a gestão e a vitrine; publicar duas vezes não erra (F02-C4, F02-C7)', async () => {
-  const { cookies, event, url } = await createEvent();
+  const { cookies, event, url } = await createEvent(app());
   for (let i = 0; i < 2; i += 1) {
     assert.equal((await postForm(app(), `${url}/publish`, {}, cookies)).statusCode, 303);
   }
@@ -141,7 +128,7 @@ test('editar muda a gestão e a vitrine; publicar duas vezes não erra (F02-C4, 
 });
 
 test('só o dono vê e opera o evento (F02-C5, X01)', async () => {
-  const { event, url } = await createEvent();
+  const { event, url } = await createEvent(app());
   const other = await loggedInAs(app(), seedAccounts[1]);
   const participant = sessionCookie(await postForm(app(), '/signup', newAccount()));
   const missing = '/organizer/events/evt_000000000000000000000000';
@@ -191,7 +178,7 @@ test('só o dono vê e opera o evento (F02-C5, X01)', async () => {
 });
 
 test('cancelado sai da vitrine e não aceita edição nem publicação (F02-C6, F02-C7)', async () => {
-  const { cookies, event, url } = await createEvent();
+  const { cookies, event, url } = await createEvent(app());
   await postForm(app(), `${url}/publish`, {}, cookies);
   // Não há tela de cancelamento antes da F06.
   await pool.query('UPDATE events SET cancelled_at = now() WHERE name = $1', [event.name]);
@@ -213,7 +200,7 @@ test('cancelado sai da vitrine e não aceita edição nem publicação (F02-C6, 
 
 test('editar e publicar esperam a trava do evento e veem o cancelamento (ADR 0002)', async () => {
   for (const path of ['', '/publish']) {
-    const { cookies, event, url } = await createEvent();
+    const { cookies, event, url } = await createEvent(app());
     await postForm(app(), `${url}/publish`, {}, cookies);
     const client = await pool.connect();
     try {
@@ -242,7 +229,7 @@ test('editar e publicar esperam a trava do evento e veem o cancelamento (ADR 000
 
 test('nome e local aparecem como texto na vitrine, na lista e na gestão', async () => {
   const id = randomUUID().slice(0, 8);
-  const { cookies, url } = await createEvent({
+  const { cookies, url } = await createEvent(app(), {
     name: `<script>n${id}</script>`,
     venue: `<script>v${id}</script>`,
   });

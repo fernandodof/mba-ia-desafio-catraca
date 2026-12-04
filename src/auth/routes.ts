@@ -34,11 +34,13 @@ function loginPage(reply: FastifyReply, email = '', error?: string) {
   );
 }
 
+/** Formato e tamanho de e-mail; recusa o byte nulo, que o Postgres não aceita. */
+export const isEmail = (value: string) =>
+  value.length <= 254 && !value.includes('\0') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
 function signupError(name: string, email: string, password: string): string | undefined {
   if (!name || name.length > 100) return 'Informe um nome de até 100 caracteres.';
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return 'Informe um e-mail válido.';
-  }
+  if (!isEmail(email)) return 'Informe um e-mail válido.';
   if (password.length < MIN_PASSWORD) {
     return `A senha precisa de ao menos ${MIN_PASSWORD} caracteres.`;
   }

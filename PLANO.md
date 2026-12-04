@@ -224,6 +224,7 @@ Feito (2026-12-04):
 - Issue #2: PRD, glossário, ADRs e pesquisa do R07.
 - Issue #3: F01 concluída. Comandos no `AGENTS.md`; status por feature em `docs/estado.json`.
 - Issue #4: F02 concluída.
+- Issue #5: F03 concluída.
 
 ### Para o agente que continuar
 

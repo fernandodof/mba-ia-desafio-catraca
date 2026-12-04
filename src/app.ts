@@ -8,6 +8,7 @@ import { eventRoutes } from './events/routes.js';
 import { cancelRoutes } from './events/sections/cancel.js';
 import { checkinRoutes } from './events/sections/checkin.js';
 import { storefrontRoutes } from './storefront.js';
+import { ticketRoutes } from './tickets/routes.js';
 
 export async function buildApp(options: FastifyServerOptions = {}) {
   const app = Fastify(options);
@@ -38,6 +39,7 @@ export async function buildApp(options: FastifyServerOptions = {}) {
   app.register(eventRoutes);
   app.register(checkinRoutes);
   app.register(cancelRoutes);
+  app.register(ticketRoutes);
 
   return app;
 }

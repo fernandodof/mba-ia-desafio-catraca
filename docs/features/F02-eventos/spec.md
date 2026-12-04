@@ -40,7 +40,7 @@ A página é montada por uma função única, que outras rotas também chamam pa
 - `src/events/sections/checkin.ts` (F05); o contexto leva a mensagem do check-in
 - `src/events/sections/cancel.ts` (F06)
 
-F05, F06 e F07 só editam o próprio arquivo e registram o próprio plugin de rotas. A busca "evento deste dono" é um helper exportado, para essas rotas reutilizarem.
+F05, F06 e F07 só editam o próprio arquivo; os plugins de rotas de F05 e F06 (`checkinRoutes`, `cancelRoutes`) já nascem registrados. A busca "evento deste dono" é um helper exportado, para essas rotas reutilizarem.
 
 ## Avaliador
 

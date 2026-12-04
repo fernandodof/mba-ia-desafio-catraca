@@ -5,7 +5,7 @@ import { newId, pool, transaction } from '../db.js';
 import { formatDateTime } from '../format.js';
 import { html, sendPage } from '../html.js';
 import { type EventForm, emptyForm, parseEvent, readForm } from './input.js';
-import { eventForm, sendManagePage } from './manage.js';
+import { eventForm, sendEventNotFound, sendManagePage } from './manage.js';
 import {
   EVENT_COLUMNS,
   type EventRecord,
@@ -18,11 +18,6 @@ type EventRequest = FastifyRequest<{ Params: { id: string } }>;
 
 // `requireRole` roda antes: há sempre um organizador na sessão.
 const organizerId = (request: FastifyRequest) => request.user?.id as string;
-
-/** Evento alheio e inexistente respondem igual: não se revela que existe (R13). */
-function notFound(reply: FastifyReply) {
-  return sendPage(reply.code(404), 'Evento não encontrado', html`<p>Esse evento não existe.</p>`);
-}
 
 function newEventPage(reply: FastifyReply, form: EventForm, error?: string) {
   return sendPage(
@@ -57,10 +52,11 @@ async function changeEvent(
   });
 
   // Responde só depois do COMMIT, já sem a trava.
-  if (!result) return notFound(reply);
+  if (!result) return sendEventNotFound(reply);
   const { event, refusal } = result;
   if (!refusal) return reply.redirect(`/organizer/events/${event.id}`, 303);
-  return sendManagePage(reply.code(refusal.status), event, refusal);
+  const { status, ...page } = refusal;
+  return sendManagePage(reply.code(status), event, page);
 }
 
 export async function eventRoutes(app: FastifyInstance) {
@@ -104,7 +100,7 @@ export async function eventRoutes(app: FastifyInstance) {
 
   app.get('/organizer/events/:id', guard, async (request: EventRequest, reply) => {
     const event = await findOwnedEvent(request.params.id, organizerId(request));
-    return event ? sendManagePage(reply, event) : notFound(reply);
+    return event ? sendManagePage(reply, event) : sendEventNotFound(reply);
   });
 
   app.post('/organizer/events/:id', guard, (request: EventRequest, reply) =>

@@ -33,8 +33,8 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 - Banco: SQL explícito com `pool`; várias escritas dependentes usam `transaction` (`src/db.ts`), e dentro dela use `client`, nunca `pool`; IDs por `newId`. Antes de mexer em ocupação, lotação ou cancelamento, leia o ADR 0002.
 - Esquema: crie `migrations/NNN_nome.sql` com o próximo número. Migração já commitada não muda.
 - Variáveis de ambiente só em `src/config.ts`; a chave de parceiro é `config.partnerApiKey`.
-- Evento: "está à venda" é só `isOnSale` / `ON_SALE_SQL` (`src/events/model.ts`). Rota sobre um evento do organizador busca por `findOwnedEvent` (`lock: true` dentro de transação); `null` é 404.
-- Página de gestão: responda com `sendManagePage` (`src/events/manage.ts`). F05, F06 e F07 editam só o próprio arquivo em `src/events/sections/` e registram o próprio plugin.
+- Evento: "está à venda" é só `isOnSale` / `ON_SALE_SQL` (`src/events/model.ts`). Rota sobre um evento do organizador busca por `findOwnedEvent` (`lock: true` dentro de transação); `null` é 404, por `sendEventNotFound` (`src/events/manage.ts`).
+- Página de gestão: responda com `sendManagePage` (`src/events/manage.ts`). F05, F06 e F07 editam só o próprio arquivo em `src/events/sections/`; as rotas de F05 e F06 vão em `checkinRoutes` e `cancelRoutes`, já registrados.
 - Dinheiro em centavos e datas em `-03:00`: formate e leia por `src/format.ts`.
 - Testes em `test/*.test.ts`, pela interface HTTP (`startApp` e `postForm` em `test/helpers.ts`). Os arquivos rodam em paralelo no mesmo banco: crie dados inéditos.
 - Cada feature acrescenta os seus passos ao `scripts/avaliador.mjs` (só Node, sem dependências).

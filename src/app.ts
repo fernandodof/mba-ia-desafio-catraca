@@ -5,6 +5,8 @@ import { authRoutes } from './auth/routes.js';
 import { loadUser } from './auth/session.js';
 import { pool } from './db.js';
 import { eventRoutes } from './events/routes.js';
+import { cancelRoutes } from './events/sections/cancel.js';
+import { checkinRoutes } from './events/sections/checkin.js';
 import { storefrontRoutes } from './storefront.js';
 
 export async function buildApp(options: FastifyServerOptions = {}) {
@@ -34,6 +36,8 @@ export async function buildApp(options: FastifyServerOptions = {}) {
   app.register(authRoutes);
   app.register(storefrontRoutes);
   app.register(eventRoutes);
+  app.register(checkinRoutes);
+  app.register(cancelRoutes);
 
   return app;
 }

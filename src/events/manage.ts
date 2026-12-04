@@ -7,8 +7,6 @@ import { cancelSection } from './sections/cancel.js';
 import { checkinSection } from './sections/checkin.js';
 import { dashboardSection } from './sections/dashboard.js';
 
-const sections = [dashboardSection, checkinSection, cancelSection];
-
 /** Formulário de criação e de edição; `form` é o que aparece nos campos. */
 export function eventForm(action: string, form: EventForm, submit: string) {
   return html`<form method="post" action="${action}">
@@ -19,6 +17,11 @@ export function eventForm(action: string, form: EventForm, submit: string) {
     <p><label>Preço em reais <input name="price" value="${form.price}" inputmode="decimal" required></label></p>
     <button>${submit}</button>
   </form>`;
+}
+
+/** Evento alheio e inexistente respondem igual: não se revela que existe (R13). */
+export function sendEventNotFound(reply: FastifyReply) {
+  return sendPage(reply.code(404), 'Evento não encontrado', html`<p>Esse evento não existe.</p>`);
 }
 
 /**
@@ -32,6 +35,8 @@ export async function sendManagePage(
 ) {
   const status = eventStatus(event);
   const url = `/organizer/events/${event.id}`;
+  // Dentro da função: as seções importam este módulo, e no topo o ciclo quebraria a carga.
+  const sections = [dashboardSection, checkinSection, cancelSection];
   const slots = await Promise.all(sections.map((section) => section(event, context)));
 
   return sendPage(

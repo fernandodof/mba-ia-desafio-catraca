@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { pool } from '../src/db.js';
 import { seedAccounts } from '../src/seed.js';
 import { loggedInAs, newAccount, postForm, sessionCookie, startApp } from './helpers.js';
@@ -47,6 +48,8 @@ test('o evento nasce rascunho, fora da vitrine; publicado, aparece sem login (F0
   const url = String(created.headers.location);
   assert.match(url, /^\/organizer\/events\/evt_\w+$/);
   assert.doesNotMatch(await storefront(), new RegExp(event.name));
+  const { rows } = await pool.query('SELECT starts_at FROM events WHERE name = $1', [event.name]);
+  assert.equal(rows[0]?.starts_at.toISOString(), '2099-03-15T23:30:00.000Z');
 
   assert.equal((await postForm(app(), `${url}/publish`, {}, cookies)).statusCode, 303);
 
@@ -206,6 +209,35 @@ test('cancelado sai da vitrine e não aceita edição nem publicação (F02-C6, 
   assert.match(page, new RegExp(event.name));
   assert.match(page, /Cancelado/);
   assert.doesNotMatch(page, new RegExp(`action="${url}`));
+});
+
+test('editar e publicar esperam a trava do evento e veem o cancelamento (ADR 0002)', async () => {
+  for (const path of ['', '/publish']) {
+    const { cookies, event, url } = await createEvent();
+    await postForm(app(), `${url}/publish`, {}, cookies);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `UPDATE events SET cancelled_at = now() WHERE name = $1
+         RETURNING pg_backend_pid() AS pid`,
+        [event.name],
+      );
+      // `then` dispara a requisição já; ela só responde depois do COMMIT.
+      const response = postForm(app(), url + path, newEvent(), cookies).then((r) => r);
+
+      const blocked = 'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))';
+      for (let i = 0; (await pool.query(blocked, [rows[0]?.pid])).rowCount === 0; i += 1) {
+        assert.ok(i < 500, 'a requisição não esperou a trava');
+        await setTimeout(10);
+      }
+      await client.query('COMMIT');
+      assert.equal((await response).statusCode, 409);
+    } finally {
+      // Descarta a conexão: se algo falhou, a transação aberta morre com ela.
+      client.release(true);
+    }
+  }
 });
 
 test('nome e local aparecem como texto na vitrine, na lista e na gestão', async () => {

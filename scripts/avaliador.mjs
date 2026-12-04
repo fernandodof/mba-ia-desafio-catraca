@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Reproduz o fluxo público de docs/aceite.md contra um ambiente já no ar.
-// Pode rodar várias vezes. Cada feature acrescenta os seus passos no seu bloco.
+// Pode rodar várias vezes. Os passos seguem a ordem de docs/aceite.md.
 import assert from 'node:assert/strict';
 
 const WEB = process.env.WEB ?? 'http://localhost:3000';
@@ -57,8 +57,11 @@ async function newParticipant() {
 }
 
 /** O bloco do evento na vitrine, ou `undefined` se ele não está lá. */
-const storefrontCard = async (page, name) =>
-  (await page('/')).body.split('<article>').find((card) => card.includes(name));
+const storefrontCard = async (page, name) => {
+  const { status, body } = await page('/');
+  assert.equal(status, 200, 'vitrine');
+  return body.split('<article>').find((card) => card.includes(name));
+};
 
 const buy = (page, eventId, cardNumber) => page(`/events/${eventId}/purchase`, { cardNumber });
 
@@ -237,8 +240,8 @@ await step('evento com data de ontem é rejeitado, ao criar e ao editar', async 
 
 await step('E1 publicado aparece na vitrine e na API', async () => {
   assert.equal((await organizerA(`${e1Url}/publish`, {})).status, 303);
-  const { body } = await browser()('/');
-  for (const text of [e1.name, e1.venue, 'R\\$ 100,00']) assert.match(body, new RegExp(text));
+  const card = await storefrontCard(browser(), e1.name);
+  for (const text of [e1.venue, 'R\\$ 100,00']) assert.match(card, new RegExp(text));
   const { priceCents, availableSeats } = await listed(e1Url.split('/').at(-1));
   assert.deepEqual([priceCents, availableSeats], [10000, 2]);
 });
@@ -255,7 +258,7 @@ await step('participante compra E1 com 0001: pendente, depois confirmado em até
   await waitStatus(buyer, t1.code, 'confirmado');
 });
 
-// --- F04: passos 6 a 8, 15 e 16 (API de parceiros) ---
+// --- F04: passos 6 a 8 (API de parceiros) ---
 // Ao fim do passo 8, E1 precisa de 2 ingressos ocupando vaga: o passo de lotação conta com isso.
 
 let t2;
@@ -309,47 +312,6 @@ await step('após 45 s, T2 está recusado, há 1 vaga e a nova compra confirma',
   await waitPartner(t3.ticketId, 'confirmed');
 });
 
-await step('30 compras simultâneas para 5 vagas: 5×202, 25×409 e painel, em E4 e E5', async () => {
-  for (const label of ['E4', 'E5']) {
-    const name = `${label} ${Date.now()}`;
-    const { url, id: eventId } = await publishedEvent(organizerA, { ...e1, name, capacity: '5' });
-
-    const responses = await Promise.all(
-      Array.from({ length: 30 }, () => partnerBuy(eventId, '4000000000000001')),
-    );
-    const statuses = responses.map((response) => response.status).sort();
-    assert.deepEqual(statuses, [...Array(5).fill(202), ...Array(25).fill(409)]);
-    assert.equal((await listed(eventId)).availableSeats, 0);
-
-    // F07: em até 10 s, o painel mostra 5 confirmados e 0 vagas.
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-      const [confirmed, pending, , available] = await panel(organizerA, url);
-      assert.equal(available, '0');
-      if (confirmed === '5' && pending === '0') break;
-      assert.ok(Date.now() < deadline, `${label}: ${confirmed} confirmados após 10 s`);
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
-});
-
-await step('sem chave ou com chave errada dá 401; cartão "123", 422; ticket, 404', async () => {
-  for (const key of [null, 'errada']) {
-    for (const [path, body] of [
-      ['/events'],
-      [`/events/${e1Id}/purchases`, { buyerEmail: 'a@b.dev', cardNumber: '4000000000000001' }],
-      [`/tickets/${t2.ticketId}`],
-    ]) {
-      const response = await partner(path, body, key);
-      assert.deepEqual(response, { status: 401, body: { error: 'unauthorized' } });
-    }
-  }
-  const invalid = await partnerBuy(e1Id, '123');
-  assert.deepEqual(invalid, { status: 422, body: { error: 'invalid_request' } });
-  const missing = await partner('/tickets/tkt_inexistente');
-  assert.deepEqual(missing, { status: 404, body: { error: 'ticket_not_found' } });
-});
-
 // --- fim F04 ---
 
 await step(
@@ -364,7 +326,7 @@ await step(
   },
 );
 
-// --- F07: painel (passos 9, 10, 14 e 15) ---
+// --- F07: painel (passo 9) ---
 
 await step('painel de E1: 3 confirmados e receita de R$ 350,00', async () => {
   assert.deepEqual(await panel(organizerA, e1Url), ['3', '0', '0', '0', 'R$ 350,00', '0']);
@@ -516,3 +478,53 @@ await step(
 );
 
 // --- fim F07 ---
+
+// --- F04 e F07: passos 15 (rajada) e 16 (recusas da API) ---
+
+await step('30 compras simultâneas para 5 vagas: 5×202, 25×409 e painel, em E4 e E5', async () => {
+  for (const label of ['E4', 'E5']) {
+    const name = `${label} ${Date.now()}`;
+    const { url, id: eventId } = await publishedEvent(organizerA, {
+      ...e1,
+      name,
+      capacity: '5',
+      price: '10',
+    });
+
+    const responses = await Promise.all(
+      Array.from({ length: 30 }, () => partnerBuy(eventId, '4000000000000001')),
+    );
+    const statuses = responses.map((response) => response.status).sort();
+    assert.deepEqual(statuses, [...Array(5).fill(202), ...Array(25).fill(409)]);
+    assert.equal((await listed(eventId)).availableSeats, 0);
+
+    // F07: em até 10 s, o painel mostra 5 confirmados e 0 vagas.
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const [confirmed, pending, , available] = await panel(organizerA, url);
+      assert.equal(available, '0');
+      if (confirmed === '5' && pending === '0') break;
+      assert.ok(Date.now() < deadline, `${label}: ${confirmed} confirmados após 10 s`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+});
+
+await step('sem chave ou com chave errada dá 401; cartão "123", 422; ticket, 404', async () => {
+  for (const key of [null, 'errada']) {
+    for (const [path, body] of [
+      ['/events'],
+      [`/events/${e1Id}/purchases`, { buyerEmail: 'a@b.dev', cardNumber: '4000000000000001' }],
+      [`/tickets/${t2.ticketId}`],
+    ]) {
+      const response = await partner(path, body, key);
+      assert.deepEqual(response, { status: 401, body: { error: 'unauthorized' } });
+    }
+  }
+  const invalid = await partnerBuy(e1Id, '123');
+  assert.deepEqual(invalid, { status: 422, body: { error: 'invalid_request' } });
+  const missing = await partner('/tickets/tkt_inexistente');
+  assert.deepEqual(missing, { status: 404, body: { error: 'ticket_not_found' } });
+});
+
+// --- fim F04 e F07 ---

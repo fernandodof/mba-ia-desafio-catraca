@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 
 const WEB = process.env.WEB ?? 'http://localhost:3000';
 const API = process.env.API ?? 'http://localhost:3000';
-// biome-ignore lint/correctness/noUnusedVariables: os passos da API de parceiro vão usar.
 const KEY = process.env.KEY ?? 'catraca-dev-partner-key';
 
 const organizers = ['a', 'b'].map((letter) => ({
@@ -189,20 +188,110 @@ await step('participante compra E1 com 0001: pendente, depois confirmado em até
 // --- F04: passos 6 a 8, 15 e 16 (API de parceiros) ---
 // Ao fim do passo 8, E1 precisa de 2 ingressos ocupando vaga: o passo de lotação conta com isso.
 
-await step('E1 sem vaga mostra "Ingressos esgotados" e recusa a compra', async () => {
-  const other = await newParticipant();
-  const t3 = await purchase(other, e1Id, '4000000000000001');
-  assert.equal((await myTickets(other)).length, 1);
-  assert.notEqual(t3.code, t1.code);
+/** Chamada à API de parceiros; com `body`, é um `POST` em JSON. `key: null` omite o cabeçalho. */
+async function partner(path, body, key = KEY) {
+  const response = await fetch(`${API}/api/partner${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      ...(key !== null && { 'x-api-key': key }),
+      ...(body && { 'content-type': 'application/json' }),
+    },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return { status: response.status, body: await response.json() };
+}
 
+const partnerBuy = (eventId, cardNumber) =>
+  partner(`/events/${eventId}/purchases`, { buyerEmail: 'parceiro@exemplo.dev', cardNumber });
+
+const listed = async (eventId) => (await partner('/events')).body.find(({ id }) => id === eventId);
+
+let t2;
+let t2Started;
+
+await step('API lista E1; compra com 0004 fica pendente e esgota o evento', async () => {
+  // t1 ocupa uma das 2 vagas.
+  const { name, startsAt, priceCents, availableSeats } = await listed(e1Id);
+  assert.deepEqual([name, priceCents, availableSeats], [e1.name, 10000, 1]);
+  assert.equal(startsAt, `${e1.startsAt}:00-03:00`);
+
+  t2Started = Date.now();
+  const response = await partnerBuy(e1Id, '4000000000000004');
+  assert.equal(response.status, 202);
+  assert.ok(Date.now() - t2Started < 1000, 'a compra esperou demais');
+  t2 = response.body;
+  assert.equal(t2.status, 'pending');
+  assert.match(t2.code, /^[A-Z0-9]{8}$/);
+  assert.equal((await listed(e1Id)).availableSeats, 0);
+});
+
+await step('antes de 30 s, a API dá 409 e a vitrine mostra "Ingressos esgotados"', async () => {
+  const refused = await partnerBuy(e1Id, '4000000000000001');
+  assert.deepEqual(refused, { status: 409, body: { error: 'sold_out' } });
   const card = await storefrontCard(buyer, e1.name);
   assert.match(card, /Ingressos esgotados/);
   assert.doesNotMatch(card, /<form/);
-  const refused = await buy(buyer, e1Id, '4000000000000001');
-  assert.equal(refused.status, 409);
-  assert.match(refused.body, /Ingressos esgotados/);
-  assert.equal((await myTickets(buyer)).length, 1);
-  await waitStatus(other, t3.code, 'confirmado');
+  const onStorefront = await buy(await newParticipant(), e1Id, '4000000000000001');
+  assert.equal(onStorefront.status, 409);
+  assert.match(onStorefront.body, /Ingressos esgotados/);
+  assert.ok(Date.now() - t2Started < 30_000);
+});
+
+await step('após 45 s, T2 está recusado, há 1 vaga e a nova compra confirma', async () => {
+  await new Promise((resolve) => setTimeout(resolve, t2Started + 45_000 - Date.now()));
+  const { body } = await partner(`/tickets/${t2.ticketId}`);
+  assert.deepEqual(body, {
+    ticketId: t2.ticketId,
+    code: t2.code,
+    eventId: e1Id,
+    status: 'declined',
+    checkedIn: false,
+  });
+  assert.equal((await listed(e1Id)).availableSeats, 1);
+
+  const t3 = await partnerBuy(e1Id, '4000000000000001');
+  assert.equal(t3.status, 202);
+  assert.notEqual(t3.body.code, t1.code);
+  const deadline = Date.now() + 5000;
+  while ((await partner(`/tickets/${t3.body.ticketId}`)).body.status !== 'confirmed') {
+    assert.ok(Date.now() < deadline, 'T3 não confirmou em 5 s');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+});
+
+await step('30 compras simultâneas para 5 vagas: 5×202 e 25×409, em E4 e E5', async () => {
+  for (const label of ['E4', 'E5']) {
+    const name = `${label} ${Date.now()}`;
+    const created = await organizerA('/organizer/events', { ...e1, name, capacity: '5' });
+    assert.equal(created.status, 303);
+    assert.equal((await organizerA(`${created.location}/publish`, {})).status, 303);
+    const eventId = created.location.split('/').at(-1);
+
+    const responses = await Promise.all(
+      Array.from({ length: 30 }, () => partnerBuy(eventId, '4000000000000001')),
+    );
+    const statuses = responses.map((response) => response.status).sort();
+    assert.deepEqual(statuses, [...Array(5).fill(202), ...Array(25).fill(409)]);
+    assert.equal((await listed(eventId)).availableSeats, 0);
+  }
+});
+
+await step('sem chave ou com chave errada dá 401; cartão "123", 422; ticket, 404', async () => {
+  for (const key of [null, 'errada']) {
+    for (const [path, body] of [
+      ['/events'],
+      [`/events/${e1Id}/purchases`, { buyerEmail: 'a@b.dev', cardNumber: '4000000000000001' }],
+      [`/tickets/${t2.ticketId}`],
+    ]) {
+      const response = await partner(path, body, key);
+      assert.deepEqual(response, { status: 401, body: { error: 'unauthorized' } });
+    }
+  }
+  const invalid = await partnerBuy(e1Id, '123');
+  assert.deepEqual(invalid, { status: 422, body: { error: 'invalid_request' } });
+  const missing = await partner('/tickets/tkt_inexistente');
+  assert.deepEqual(missing, { status: 404, body: { error: 'ticket_not_found' } });
 });
 
 // --- fim F04 ---
@@ -221,6 +310,26 @@ await step(
 
 // --- F05: passo 10 (check-in) ---
 // O ingresso recusado (final 0002) é criado aqui, sem depender dos da F04.
+
+await step('check-in de T1 libera uma vez; recusado e código inválido não entram', async () => {
+  // E1 está lotado: abre uma vaga para o recusado, que a libera, e volta à lotação 3.
+  const form = { ...e1, capacity: '4', price: '150' };
+  assert.equal((await organizerA(e1Url, form)).status, 303);
+  const other = await newParticipant();
+  const refused = await purchase(other, e1Id, '4000000000000002');
+  await waitStatus(other, refused.code, 'recusado');
+  assert.equal((await organizerA(e1Url, { ...form, capacity: '3' })).status, 303);
+
+  for (const [code, message] of [
+    [t1.code, 'Entrada liberada'],
+    [t1.code, 'Ingresso já utilizado'],
+    [refused.code, 'Ingresso não confirmado'],
+    ['ZZZZZZZZ', 'Ingresso inválido para este evento'],
+  ]) {
+    const { body } = await organizerA(`${e1Url}/checkin`, { code });
+    assert.match(body, new RegExp(`<p role="status">${message}</p>`), `código ${code}`);
+  }
+});
 
 // --- fim F05 ---
 

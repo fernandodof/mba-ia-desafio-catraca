@@ -5,6 +5,7 @@ import { authRoutes } from './auth/routes.js';
 import { loadUser } from './auth/session.js';
 import { pool } from './db.js';
 import { homeRoutes } from './home.js';
+import { organizerRoutes } from './organizer.js';
 
 export async function buildApp(options: FastifyServerOptions = {}) {
   const app = Fastify(options);
@@ -23,6 +24,7 @@ export async function buildApp(options: FastifyServerOptions = {}) {
   // Uma linha por área/feature.
   app.register(authRoutes);
   app.register(homeRoutes);
+  app.register(organizerRoutes);
 
   return app;
 }

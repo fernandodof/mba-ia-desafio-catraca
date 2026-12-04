@@ -37,6 +37,7 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 - Página de gestão: responda com `sendManagePage` (`src/events/manage.ts`). F05, F06 e F07 editam só o próprio arquivo em `src/events/sections/`; as rotas de F05 e F06 vão em `checkinRoutes` e `cancelRoutes`, já registrados.
 - Dinheiro em centavos e datas em `-03:00`: formate e leia por `src/format.ts`.
 - Ingresso (`src/tickets/`): compra só por `purchaseTicket` (`purchase.ts`); tipo, rótulos, busca por id e código, `OCCUPYING_SQL` e vagas (`getSeats`, `listOnSaleEvents`) em `model.ts`; resposta do gateway em `gateway.ts`. Mudança de status exige o status anterior no `WHERE` (ADR 0003).
+- Cancelamento (`src/events/sections/cancel.ts`): marca o evento e muda os ingressos na mesma transação, num único `UPDATE` (ADR 0003). O passo dele no avaliador espera 45 s de verdade.
 - Testes em `test/*.test.ts`, pela interface HTTP (`startApp` e `postForm` em `test/helpers.ts`). Os arquivos rodam em paralelo no mesmo banco: crie dados inéditos.
 - Cada feature acrescenta os seus passos ao `scripts/avaliador.mjs` (só Node, sem dependências), no bloco comentado dela, usando os helpers do topo.
 - Nos testes, use `publishEvent`, `buyTicket` e `resolveGateway` de `test/helpers.ts`. O laço do gateway não roda neles, e os gates definem `GATEWAY_DELAY_SCALE` (só para testes).

@@ -247,5 +247,65 @@ await step('B, participante e visitante não veem E1 pela lista nem pela URL', a
 });
 
 // --- F06: passos 12 a 14 (cancelamento) ---
+// Compras pela vitrine; a parte da API (passo 13) e a do check-in (passo 14) são de outras features.
+
+const e3 = { ...e1, name: `E3 ${Date.now()}`, capacity: '5', price: '50' };
+const e3Buyer = await newParticipant();
+let e3Url;
+let e3Id;
+let t5;
+let t6;
+let t5BoughtAt;
+
+await step('cancelar E3 com um confirmado e um pendente', async () => {
+  const created = await organizerA('/organizer/events', e3);
+  assert.equal(created.status, 303);
+  e3Url = created.location;
+  e3Id = e3Url.split('/').at(-1);
+  assert.doesNotMatch((await organizerA(e3Url)).body, /Cancelar evento/);
+  assert.equal((await organizerA(`${e3Url}/cancel`, {})).status, 409);
+  assert.equal((await organizerA(`${e3Url}/publish`, {})).status, 303);
+
+  t5BoughtAt = Date.now();
+  t5 = await purchase(e3Buyer, e3Id, '4000000000000003');
+  t6 = await purchase(e3Buyer, e3Id, '4000000000000001');
+  await waitStatus(e3Buyer, t6.code, 'confirmado');
+
+  assert.match((await organizerA(e3Url)).body, /Cancelar evento/);
+  const cancelled = await organizerA(`${e3Url}/cancel`, {});
+  assert.ok(Date.now() - t5BoughtAt < 30_000, 'T5 já não estava pendente');
+  assert.equal(cancelled.status, 303);
+  assert.equal(cancelled.location, e3Url);
+});
+
+await step(
+  'E3 cancelado: fora da vitrine, sem venda nem edição, T6 estornado e T5 cancelado',
+  async () => {
+    await Promise.all([
+      waitStatus(e3Buyer, t6.code, 'estornado', 10_000),
+      waitStatus(e3Buyer, t5.code, 'cancelado', 10_000),
+    ]);
+    assert.equal(await storefrontCard(e3Buyer, e3.name), undefined);
+    assert.equal((await buy(e3Buyer, e3Id, '4000000000000001')).status, 404);
+    assert.equal((await myTickets(e3Buyer)).length, 2);
+
+    const manage = (await organizerA(e3Url)).body;
+    assert.match(manage, /Cancelado/);
+    assert.doesNotMatch(manage, /<h2>Editar|Cancelar evento/);
+    for (const [path, form] of [
+      [e3Url, e3],
+      [`${e3Url}/publish`, {}],
+      [`${e3Url}/cancel`, {}],
+    ]) {
+      assert.equal((await organizerA(path, form)).status, 409, path);
+    }
+  },
+);
+
+await step('45 s depois da compra, T5 continua cancelado', async () => {
+  await new Promise((resolve) => setTimeout(resolve, t5BoughtAt + 45_000 - Date.now()));
+  const status = Object.fromEntries((await myTickets(e3Buyer)).map((t) => [t.code, t.status]));
+  assert.deepEqual(status, { [t5.code]: 'cancelado', [t6.code]: 'estornado' });
+});
 
 // --- fim F06 ---

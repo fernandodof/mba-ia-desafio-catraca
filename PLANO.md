@@ -221,7 +221,8 @@ Feito (2026-12-04):
 
 - Issue #1: tracker e documentos de domínio configurados em `docs/agents/`, sem rótulos de triagem (a `triage` não é usada).
 
-Ainda não há PRD, código, comandos nem gates.
+- Issue #2: PRD, glossário, ADRs e pesquisa do R07.
+- Issue #3: F01 concluída. Comandos no `AGENTS.md`; status por feature em `docs/estado.json`.
 
 ### Para o agente que continuar
 

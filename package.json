@@ -1,0 +1,27 @@
+{
+  "name": "catraca",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "biome check",
+    "test": "ls dist/test/*.test.js >/dev/null && node --test --test-timeout=60000 \"dist/test/**/*.test.js\"",
+    "start": "node dist/src/server.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/formbody": "9.0.2",
+    "fastify": "5.12.8",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "typescript": "7.0.2"
+  }
+}

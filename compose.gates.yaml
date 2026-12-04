@@ -1,0 +1,28 @@
+# Postgres descartável e sem porta publicada. Use scripts/gates.sh.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: catraca
+      POSTGRES_PASSWORD: catraca
+      POSTGRES_DB: catraca
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'catraca', '-d', 'catraca']
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  gates:
+    build:
+      context: .
+      target: source
+    init: true
+    environment:
+      DATABASE_URL: postgres://catraca:catraca@db:5432/catraca
+      PARTNER_API_KEY: catraca-dev-partner-key
+    command: ['sh', '-c', 'npm run build && npm run lint && npm test']
+    depends_on:
+      db:
+        condition: service_healthy

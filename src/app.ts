@@ -16,7 +16,8 @@ export async function buildApp(options: FastifyServerOptions = {}) {
   app.decorateRequest('user', null);
   app.addHook('onRequest', loadUser);
 
-  app.get('/health', async () => {
+  // `warn`: o healthcheck chama a cada 2 s e encheria o log.
+  app.get('/health', { logLevel: 'warn' }, async () => {
     await pool.query('SELECT 1');
     return { status: 'ok' };
   });

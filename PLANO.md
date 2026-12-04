@@ -1,6 +1,6 @@
 # Plano: Catraca, do brief ao produto em modo agente
 
-Status: aprovado. Andamento na seção 12.
+Status: aprovado e executado. Andamento na seção 12.
 
 Este arquivo e `docs/aceite.md` resumem o enunciado com palavras próprias. O texto do curso não é publicado: se quiser tê-lo à mão, o usuário o salva como `ENUNCIADO.md`, que o `.gitignore` deixa fora do Git.
 
@@ -218,9 +218,7 @@ Feito (2026-12-04):
 - Plano, `docs/aceite.md`, `AGENTS.md`, `CLAUDE.md` e `.gitignore`.
 - Repositório público criado: https://github.com/fernandodof/mba-ia-desafio-catraca
 - Issues 01 a 10 criadas, com o número do GitHub igual ao do plano (01 = #1): https://github.com/fernandodof/mba-ia-desafio-catraca/issues
-
 - Issue #1: tracker e documentos de domínio configurados em `docs/agents/`, sem rótulos de triagem (a `triage` não é usada).
-
 - Issue #2: PRD, glossário, ADRs e pesquisa do R07.
 - Issue #3: F01 concluída. Comandos no `AGENTS.md`; status por feature em `docs/estado.json`.
 - Issue #4: F02 concluída.
@@ -231,6 +229,6 @@ Feito (2026-12-04):
 ### Para o agente que continuar
 
 1. Siga a seção 11 sobre autonomia.
-2. Issue #2: o PRD. A divisão da seção 4 é o ponto de partida.
+2. As features estão concluídas (`docs/estado.json`). Mudança de comportamento pede rodar `scripts/gates.sh` e `node scripts/avaliador.mjs`.
 3. `ponytail` e `ponytail-review` estão em `~/.claude/skills/`, nesta máquina.
-4. O texto do curso não está no repositório. `docs/aceite.md` e a seção 2 são um resumo; em dúvida sobre uma regra, pedir ao usuário o enunciado original em vez de supor.
+4. O texto do curso não está no repositório. `docs/aceite.md` e a seção 2 são um resumo.

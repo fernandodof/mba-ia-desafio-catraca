@@ -210,9 +210,15 @@ await step('área do organizador barrada para visitante e participante', async (
 const dateInput = (days) =>
   new Date(Date.now() + days * 86_400_000 - 3 * 3_600_000).toISOString().slice(0, 16);
 
+/** Dias de hoje até o dia 15 do mês seguinte (o fluxo pede E1 "no mês seguinte"). */
+const daysToNextMonth = () => {
+  const now = new Date();
+  return Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 15) - now) / 86_400_000);
+};
+
 const e1 = {
   name: `E1 ${Date.now()}`,
-  startsAt: dateInput(30),
+  startsAt: dateInput(daysToNextMonth()),
   venue: 'Auditório do avaliador',
   capacity: '2',
   price: '100',

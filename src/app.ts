@@ -1,6 +1,6 @@
 import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { authRoutes } from './auth/routes.js';
 import { loadUser } from './auth/session.js';
 import { pool } from './db.js';
@@ -9,6 +9,14 @@ import { organizerRoutes } from './organizer.js';
 
 export async function buildApp(options: FastifyServerOptions = {}) {
   const app = Fastify(options);
+
+  // Antes dos `register`, para valer em todas as áreas. A mensagem de um 5xx não sai do servidor.
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    const status = error.statusCode ?? 500;
+    if (status < 500) return reply.send(error);
+    request.log.error(error);
+    return reply.code(status).send({ error: 'internal_error' });
+  });
 
   // `await`: o hook de leitura do cookie precisa vir antes de `loadUser`.
   await app.register(cookie);

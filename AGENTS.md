@@ -20,7 +20,7 @@ No host bastam Docker com Compose, Git, Bash e Node LTS.
 | `node scripts/avaliador.mjs` | Fluxo público do avaliador contra o ambiente no ar (`WEB`, `API`, `KEY`) |
 | `bash -c '. scripts/env.sh && docker compose logs app'` | Logs do produto |
 
-Cada checkout tem projeto Compose e banco próprios. A porta é 3000 no checkout principal e derivada do caminho num worktree ligado; `WEB_PORT` no ambiente vence. Num worktree, passe `WEB` e `API` ao avaliador.
+Cada checkout tem projeto Compose e banco próprios. Rode um `scripts/gates.sh` por checkout de cada vez. A porta é 3000 no checkout principal e derivada do caminho num worktree ligado; `WEB_PORT` no ambiente vence. Num worktree, passe `WEB` e `API` ao avaliador.
 
 Para corrigir formatação no host: `npm ci && npx biome check --write`.
 
@@ -29,7 +29,8 @@ Para corrigir formatação no host: `npm ci && npx biome check --write`.
 - Cada área é um plugin Fastify, registrado em `src/app.ts` com uma linha por feature.
 - Área protegida: `{ preHandler: requireRole('organizer' | 'participant') }` (`src/auth/guards.ts`). A sessão está em `request.user`.
 - Páginas: `html` e `sendPage` (`src/html.ts`), que escapam o que é interpolado; campos de formulário por `formField`. Erro de formulário volta na própria página, com `reply.code(4xx)`.
-- Banco: SQL explícito com `pool`; várias escritas dependentes usam `transaction` (`src/db.ts`); IDs por `newId`. Antes de mexer em ocupação, lotação ou cancelamento, leia o ADR 0002.
+- Toda escrita é `POST`; `GET` nunca muda estado (a proteção contra CSRF é o `SameSite=Lax` do cookie).
+- Banco: SQL explícito com `pool`; várias escritas dependentes usam `transaction` (`src/db.ts`), e dentro dela use `client`, nunca `pool`; IDs por `newId`. Antes de mexer em ocupação, lotação ou cancelamento, leia o ADR 0002.
 - Esquema: crie `migrations/NNN_nome.sql` com o próximo número. Migração já commitada não muda.
 - Variáveis de ambiente só em `src/config.ts`; a chave de parceiro é `config.partnerApiKey`.
 - Testes em `test/*.test.ts`, pela interface HTTP (`startApp` e `postForm` em `test/helpers.ts`). Os arquivos rodam em paralelo no mesmo banco: crie dados inéditos.

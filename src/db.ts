@@ -14,17 +14,21 @@ pool.on('error', (error) => console.error('Conexão ociosa com o banco caiu:', e
 export async function transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   let broken = false;
+  // Conexão em uso não tem ouvinte do pool: sem este, a queda dela derruba o processo.
+  const discard = () => {
+    broken = true;
+  };
+  client.on('error', discard);
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {
-      broken = true;
-    });
+    await client.query('ROLLBACK').catch(discard);
     throw error;
   } finally {
+    client.off('error', discard);
     client.release(broken);
   }
 }

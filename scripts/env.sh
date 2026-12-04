@@ -1,4 +1,8 @@
 # Carregado pelos outros scripts: isola nome do projeto Compose e porta por checkout.
+if [ -z "${BASH_SOURCE:-}" ]; then
+  echo "scripts/env.sh só funciona no bash: bash -c '. scripts/env.sh && ...'" >&2
+  return 1
+fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 hash=$(pwd -P | cksum | cut -d' ' -f1)

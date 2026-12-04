@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 
 const WEB = process.env.WEB ?? 'http://localhost:3000';
 const API = process.env.API ?? 'http://localhost:3000';
+// biome-ignore lint/correctness/noUnusedVariables: os passos da API de parceiro vão usar.
 const KEY = process.env.KEY ?? 'catraca-dev-partner-key';
-export const env = { WEB, API, KEY };
 
 const organizers = ['a', 'b'].map((letter) => ({
   email: `organizador-${letter}@catraca.dev`,
@@ -75,6 +75,7 @@ await step('conta nova se cria, sai e entra', async () => {
   assert.equal((await page('/signup', participant)).status, 303);
   assert.match((await page('/')).body, /Avaliador/);
   assert.equal((await page('/logout', {})).status, 303);
+  assert.doesNotMatch((await page('/')).body, /Avaliador/);
   await login(participant, '/');
 });
 

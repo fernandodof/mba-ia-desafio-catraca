@@ -30,7 +30,9 @@ export async function startSession(reply: FastifyReply, userId: string): Promise
 
 export async function endSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const token = request.cookies[COOKIE];
-  if (token) await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+  // POST de outro site chega sem o cookie (SameSite=Lax): não pode apagar o do navegador.
+  if (!token) return;
+  await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
   reply.clearCookie(COOKIE, cookieOptions);
 }
 

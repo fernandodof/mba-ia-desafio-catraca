@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { pool } from '../src/db.js';
 import { seedAccounts } from '../src/seed.js';
 import { loggedInAs, newAccount, postForm, sessionCookie, startApp } from './helpers.js';
 
@@ -25,6 +26,27 @@ test('cadastro cria participante, entra, sai e entra de novo', async () => {
 
   const again = await loggedInAs(app(), account);
   assert.match(await homeFor(again), new RegExp(account.name));
+});
+
+test('sessão expirada não identifica ninguém', async () => {
+  const account = newAccount();
+  const cookies = sessionCookie(await postForm(app(), '/signup', account));
+
+  // Só a sessão desta conta: os arquivos de teste dividem o mesmo banco.
+  await pool.query(
+    `UPDATE sessions SET expires_at = now() - interval '1 second'
+     WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
+    [account.email],
+  );
+
+  assert.doesNotMatch(await homeFor(cookies), new RegExp(account.name));
+});
+
+test('sair sem cookie não mexe no cookie do navegador', async () => {
+  const response = await postForm(app(), '/logout', {});
+
+  assert.equal(response.statusCode, 303);
+  assert.equal(response.headers['set-cookie'], undefined);
 });
 
 test('o cookie de sessão é HttpOnly e SameSite=Lax', async () => {

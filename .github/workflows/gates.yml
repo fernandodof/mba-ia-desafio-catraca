@@ -2,6 +2,9 @@ name: gates
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   gates:
     runs-on: ubuntu-latest
@@ -17,5 +20,7 @@ jobs:
       - run: scripts/down.sh
       - run: scripts/up.sh
       - run: node scripts/avaliador.mjs
+      - run: bash -c '. scripts/env.sh && docker compose logs app'
+        if: failure()
       - run: scripts/down.sh
         if: always()

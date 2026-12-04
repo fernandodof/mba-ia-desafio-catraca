@@ -1,0 +1,11 @@
+{
+  "features": [
+    { "id": "F01", "status": "pendente", "relatorio": null },
+    { "id": "F02", "status": "pendente", "relatorio": null },
+    { "id": "F03", "status": "pendente", "relatorio": null },
+    { "id": "F04", "status": "pendente", "relatorio": null },
+    { "id": "F05", "status": "pendente", "relatorio": null },
+    { "id": "F06", "status": "pendente", "relatorio": null },
+    { "id": "F07", "status": "pendente", "relatorio": null }
+  ]
+}

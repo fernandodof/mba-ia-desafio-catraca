@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pool } from '../src/db.js';
+import { setTimeout } from 'node:timers/promises';
+import { pool, transaction } from '../src/db.js';
 import { seedAccounts } from '../src/seed.js';
 import { findTicketById } from '../src/tickets/model.js';
 import {
@@ -123,6 +124,41 @@ test('de 20 envios simultâneos do mesmo código, um só libera (F05-C3)', async
     assert.equal(messages.filter((message) => message === 'Entrada liberada').length, 1);
     assert.equal(messages.filter((message) => message === 'Ingresso já utilizado').length, 19);
   }
+});
+
+// Espera o UPDATE do check-in parar no lock desta transação (os testes dividem o banco).
+async function checkInBlockedBy(pid: number) {
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const { rowCount } = await pool.query(
+      `SELECT 1 FROM pg_stat_activity
+       WHERE wait_event_type = 'Lock' AND query LIKE '%UPDATE tickets SET checked_in_at%'
+         AND $1 = ANY(pg_blocking_pids(pid))`,
+      [pid],
+    );
+    if (rowCount) return;
+    await setTimeout(10);
+  }
+  assert.fail('o check-in não chegou a esperar o lock');
+}
+
+test('o cancelamento que confirma no meio do check-in vence a entrada', async () => {
+  const event = await publishEvent(app());
+  const { id } = await confirmedTicket(event.id);
+  const { code } = (await findTicketById(id)) ?? assert.fail();
+
+  const { message } = await transaction(async (client) => {
+    await client.query('SELECT 1 FROM events WHERE id = $1 FOR NO KEY UPDATE', [event.id]);
+    await client.query('UPDATE events SET cancelled_at = now() WHERE id = $1', [event.id]);
+    await client.query("UPDATE tickets SET status = 'refunded' WHERE event_id = $1", [event.id]);
+    // Dentro de um objeto, para o COMMIT não esperar o check-in que espera por ele.
+    const message = result(event, code);
+    const { rows } = await client.query('SELECT pg_backend_pid() AS pid');
+    await checkInBlockedBy(rows[0].pid);
+    return { message };
+  });
+
+  assert.equal(await message, 'Evento cancelado');
+  assert.equal((await findTicketById(id))?.checkedInAt, null);
 });
 
 test('só o dono faz check-in (F05-C4, X06)', async () => {

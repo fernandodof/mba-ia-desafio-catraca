@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
+import { partnerRoutes } from './api/routes.js';
 import { authRoutes } from './auth/routes.js';
 import { loadUser } from './auth/session.js';
 import { pool } from './db.js';
@@ -11,7 +12,9 @@ import { storefrontRoutes } from './storefront.js';
 import { ticketRoutes } from './tickets/routes.js';
 
 export async function buildApp(options: FastifyServerOptions = {}) {
-  const app = Fastify(options);
+  // Id longo chega à rota e vira o 404 dela (o padrão, 100, daria 414 antes da chave).
+  // 16 KiB é o teto de cabeçalhos do Node: nenhum caminho passa disso.
+  const app = Fastify({ routerOptions: { maxParamLength: 16_384 }, ...options });
 
   // Antes dos `register`, para valer em todas as áreas. A mensagem de um 5xx não sai do servidor.
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -40,6 +43,7 @@ export async function buildApp(options: FastifyServerOptions = {}) {
   app.register(checkinRoutes);
   app.register(cancelRoutes);
   app.register(ticketRoutes);
+  app.register(partnerRoutes, { prefix: '/api/partner' });
 
   return app;
 }

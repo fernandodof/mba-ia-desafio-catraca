@@ -225,6 +225,7 @@ Feito (2026-12-04):
 - Issue #5: F03 concluída.
 - Issues #6, #7 e #8: wave 4 em paralelo (F04, F05, F06), PRs #16, #17 e #18.
 - Issue #9: F07 concluída.
+- Issue #10: README final e os 18 passos conferidos na `main` por um subagente que não implementou (macOS, de clone limpo); no Linux, o CI roda gates, subida, `scripts/avaliador.mjs`, derrubar e subir de novo. Registro na issue.
 
 ### Para o agente que continuar
 

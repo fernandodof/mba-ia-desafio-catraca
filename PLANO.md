@@ -23,7 +23,7 @@ Restrição: a máquina do avaliador tem só Linux ou macOS, Docker, Git e Node 
 
 ## 2. Produto
 
-Venda de ingressos para eventos pequenos. Papéis: visitante (vê a vitrine), participante (cria conta, compra, vê os ingressos), organizador (vem da seed) e parceiro (API com chave).
+Venda de ingressos para eventos pequenos. Papéis: visitante (vê a vitrine), participante (cria conta com nome, e-mail e senha, entra, sai, compra, vê os ingressos), organizador (vem da seed) e parceiro (API com chave).
 
 Status do ingresso (rótulo na tela / valor na API): pendente `pending`, confirmado `confirmed`, recusado `declined`, cancelado `cancelled`, estornado `refunded`. Check-in não é status: é o campo `checkedIn`.
 
@@ -40,7 +40,7 @@ Status do ingresso (rótulo na tela / valor na API): pendente `pending`, confirm
 | R07 | Sem vaga, recusa: "Ingressos esgotados" na vitrine, `sold_out` na API. Nunca passa da lotação, nem com compras simultâneas. |
 | R08 | Gateway aprova: confirmado. Recusa: recusado e a vaga é liberada. |
 | R09 | Código único por ingresso. "Meus ingressos" mostra evento, status e código. |
-| R10 | Check-in por código, primeira situação verdadeira: "Ingresso inválido para este evento" (não existe ou é de outro), "Evento cancelado", "Ingresso não confirmado", "Ingresso já utilizado", "Entrada liberada". |
+| R10 | Check-in por código, primeira situação verdadeira: "Ingresso inválido para este evento" (não existe ou é de outro), "Evento cancelado", "Ingresso não confirmado", "Ingresso já utilizado", "Entrada liberada". Em evento cancelado, "Evento cancelado" pode aparecer no lugar do campo. |
 | R11 | Cancelar evento publicado é irreversível: sai da vitrine e da API, não vende, não edita, não republica. Em até 10 s, confirmados viram estornados e pendentes cancelados. Resposta tardia do gateway não muda nada. |
 | R12 | Painel: confirmados (inclui os com check-in), pendentes, check-ins, vagas disponíveis, receita (soma do preço pago pelos confirmados, o vigente na compra) e estornados. |
 | R13 | Organizador só vê e opera os próprios eventos, inclusive por URL direta. Participante e visitante não entram na área de organizador. |
@@ -61,7 +61,7 @@ Cartão de 16 dígitos; fora disso, a compra é rejeitada antes de criar o ingre
 
 Toda rota exige `X-Api-Key`; sem ela ou errada: `401 {"error":"unauthorized"}`. IDs são strings.
 
-- `GET /api/partner/events` → 200, lista de `{id, name, startsAt, priceCents, availableSeats}`, só publicados e não cancelados.
+- `GET /api/partner/events` → 200, lista de `{id, name, startsAt, priceCents, availableSeats}`, só publicados e não cancelados. `startsAt` é ISO 8601 com offset (ex.: `2026-12-05T21:00:00-03:00`); `priceCents` e `availableSeats` são inteiros.
 - `POST /api/partner/events/{eventId}/purchases` com `{buyerEmail, cardNumber}` → 202 `{ticketId, code, status:"pending"}`. Erros, nesta ordem depois da chave: 422 `invalid_request` (campo faltando, e-mail mal formado, cartão sem 16 dígitos), 404 `event_not_available` (inexistente, rascunho ou cancelado), 409 `sold_out`.
 - `GET /api/partner/tickets/{ticketId}` (de qualquer canal) → 200 `{ticketId, code, eventId, status, checkedIn}`; 404 `ticket_not_found`.
 
@@ -181,7 +181,7 @@ Regras:
 
 Primeiros passos, antes de qualquer código:
 
-1. Criar o repositório local e o repositório **público** no GitHub (nome proposto: `catraca`), com `main` como branch padrão.
+1. Criar o repositório local e o repositório **público** no GitHub (`mba-ia-desafio-catraca`), com `main` como branch padrão.
 2. Primeiro commit: este plano, `docs/aceite.md`, `.gitignore`, `AGENTS.md` inicial e `CLAUDE.md` apontando para ele.
 3. Rodar `setup-matt-pocock-skills` (você digita), escolhendo GitHub Issues.
 4. Criar as issues abaixo, em ordem de dependência, com o número no título e os bloqueios no corpo.
@@ -232,19 +232,22 @@ Cada issue de feature (03 a 09) inclui o ciclo inteiro da seção 6. A 02 termin
 ## 11. Decisões do usuário
 
 - Stack da seção 3 aprovada.
-- Repositório público `fernandodof/catraca`.
+- Repositório público `fernandodof/mba-ia-desafio-catraca`, clonado em `~/workspace/mba-ia-desafio-catraca`.
 - Issues no GitHub, feitas uma por vez (exceto a wave paralela), cada uma com o seu PR esperando o merge pedido pelo usuário.
 
 ## 12. Andamento
 
-Feito:
+Feito (2026-12-04):
 
 - Plano, `docs/aceite.md`, `AGENTS.md`, `CLAUDE.md` e `.gitignore`.
-- Repositório criado e publicado.
-- Issues 01 a 10 criadas.
+- Repositório público criado: https://github.com/fernandodof/mba-ia-desafio-catraca
+- Issues 01 a 10 criadas, com o número do GitHub igual ao do plano (01 = #1): https://github.com/fernandodof/mba-ia-desafio-catraca/issues
 
-Falta na issue 01:
+Ainda não há PRD, código, comandos nem gates.
 
-- O usuário rodar `/mattpocock-skills:setup-matt-pocock-skills` (GitHub Issues; escrever o bloco no `AGENTS.md`).
+### Para o agente que continuar
 
-Próxima depois dela: issue 02 (PRD).
+1. Issue #1: pedir ao usuário que rode `/mattpocock-skills:setup-matt-pocock-skills` (GitHub Issues; escrever o bloco no `AGENTS.md`, não no `CLAUDE.md`). Depois, commitar o resultado e fechar a issue.
+2. Issue #2: o PRD. A divisão da seção 4 é o ponto de partida e o usuário aprova o resultado.
+3. `ponytail` e `ponytail-review` estão em `~/.claude/skills/`, nesta máquina.
+4. O texto do curso não está no repositório. `docs/aceite.md` e a seção 2 são um resumo; em dúvida sobre uma regra, pedir ao usuário o enunciado original em vez de supor.

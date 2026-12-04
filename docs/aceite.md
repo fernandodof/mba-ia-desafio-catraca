@@ -32,7 +32,7 @@ Resumo próprio, não é o texto do curso. Em dúvida, vale o enunciado original
 | 8 | Após 45 s: T2 `declined`, 1 vaga; nova compra (T3) confirmada em até 5 s |
 | 9 | Reduzir lotação para 1 é rejeitado; preço 150 e lotação 3 aceitos; T4 confirmado. Painel: confirmados 3, pendentes 0, check-ins 0, vagas 0, receita R$ 350,00, estornados 0 |
 | 10 | Check-in: C1 libera; de novo, já utilizado; C2 não confirmado; `ZZZZZZZZ` inválido; painel com 1 check-in |
-| 11 | Organizador B não vê E1 (lista nem URL direta); participante e visitante também não. C1 a C3: código de outro evento é inválido no check-in de E1 |
+| 11 | Organizador B não vê E1 na lista nem pela URL de gestão. B cria e publica E2 (lotação 1, R$ 20), compra pela API com final 0001 (código C3). Participante da seed e visitante também não veem dados de E1 pela URL. De volta como A, C3 no check-in de E1 dá "Ingresso inválido para este evento" |
 | 12 | E3 (lotação 5, R$ 50): T5 com final 0003 e T6 com 0001; confirmado T6, cancelar E3 antes de 30 s de T5, com a página de gestão aberta |
 | 13 | E3 sai da vitrine e da API; compra dá 404 `event_not_available`; em até 10 s T6 `refunded` e T5 `cancelled`; sem edição |
 | 14 | Após 45 s, T5 continua `cancelled`; check-in de C6 dá "Evento cancelado"; painel zerado, estornados 1 |

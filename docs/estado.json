@@ -1,6 +1,6 @@
 {
   "features": [
-    { "id": "F01", "status": "pendente", "relatorio": null },
+    { "id": "F01", "status": "concluida", "relatorio": "docs/features/F01-base/avaliacoes/2026-12-04-01.md" },
     { "id": "F02", "status": "pendente", "relatorio": null },
     { "id": "F03", "status": "pendente", "relatorio": null },
     { "id": "F04", "status": "pendente", "relatorio": null },

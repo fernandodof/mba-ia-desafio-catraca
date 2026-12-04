@@ -11,6 +11,7 @@ import {
   newEvent,
   postForm,
   sessionCookie,
+  signupParticipant,
   startApp,
 } from './helpers.js';
 
@@ -243,4 +244,21 @@ test('nome e local aparecem como texto na vitrine, na lista e na gestão', async
     assert.match(page, new RegExp(`&lt;script&gt;n${id}`));
     assert.doesNotMatch(page, new RegExp(`<script>[nv]${id}`));
   }
+});
+
+test('GET na URL de uma ação volta à gestão, com a mesma guarda e sem mudar o evento', async () => {
+  const { url, cookies } = await createEvent(app());
+  const participant = await signupParticipant(app());
+
+  for (const action of ['publish', 'checkin', 'cancel']) {
+    const get = (session: Record<string, string>) =>
+      app().inject({ url: `${url}/${action}`, cookies: session });
+
+    const owner = await get(cookies);
+    assert.deepEqual([owner.statusCode, owner.headers.location], [303, url]);
+    const visitor = await get({});
+    assert.deepEqual([visitor.statusCode, visitor.headers.location], [303, '/login']);
+    assert.equal((await get(participant.cookies)).statusCode, 403);
+  }
+  assert.match((await app().inject({ url, cookies })).body, /Rascunho/);
 });

@@ -225,6 +225,8 @@ Feito (2026-12-04):
 - Issue #3: F01 concluída. Comandos no `AGENTS.md`; status por feature em `docs/estado.json`.
 - Issue #4: F02 concluída.
 - Issue #5: F03 concluída.
+- Issues #6, #7 e #8: wave 4 em paralelo (F04, F05, F06), PRs #16, #17 e #18.
+- Issue #9: F07 concluída.
 
 ### Para o agente que continuar
 

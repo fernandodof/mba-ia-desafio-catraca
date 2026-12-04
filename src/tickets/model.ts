@@ -52,7 +52,7 @@ export const OCCUPYING_SQL = `status IN ('pending', 'confirmed')`;
 // Vagas (R05): a única definição. As expressões valem em consultas `FROM events`.
 const OCCUPIED_SEATS_SQL = `(SELECT count(*)::int FROM tickets
   WHERE tickets.event_id = events.id AND tickets.${OCCUPYING_SQL})`;
-const AVAILABLE_SEATS_SQL = `CASE WHEN events.cancelled_at IS NOT NULL THEN 0
+export const AVAILABLE_SEATS_SQL = `CASE WHEN events.cancelled_at IS NOT NULL THEN 0
   ELSE greatest(events.capacity - ${OCCUPIED_SEATS_SQL}, 0) END`;
 
 export type Seats = { occupiedSeats: number; availableSeats: number };

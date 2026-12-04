@@ -125,6 +125,13 @@ export async function eventRoutes(app: FastifyInstance) {
     }),
   );
 
+  // Depois de um POST que responde a página, a barra fica na URL da ação: o GET volta à gestão.
+  for (const action of ['publish', 'checkin', 'cancel']) {
+    app.get(`/organizer/events/:id/${action}`, guard, (request: EventRequest, reply) =>
+      reply.redirect(`/organizer/events/${encodeURIComponent(request.params.id)}`, 303),
+    );
+  }
+
   app.post('/organizer/events/:id/publish', guard, (request: EventRequest, reply) =>
     changeEvent(request, reply, async (client, event) => {
       // Publicar de novo mantém a primeira data.
